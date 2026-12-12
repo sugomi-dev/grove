@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sugomi-dev/grove.git"
+    "url": "git+https://github.com/sugomi-dev/sugomi-js.git"
   },
-  "homepage": "https://github.com/sugomi-dev/grove#readme",
+  "homepage": "https://github.com/sugomi-dev/sugomi-js#readme",
   "keywords": ["dead-code", "unused", "commonjs", "lint", "cli"],
   "bin": {
     "prunr": "bin/prunr.js"

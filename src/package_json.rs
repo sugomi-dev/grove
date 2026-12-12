@@ -3,7 +3,7 @@
 
 use oxc_span::Span;
 
-use grove_core::edit::{Edit, apply, remove_items};
+use sugomi_core::edit::{Edit, apply, remove_items};
 
 /// `text` without `package` in `field` (`dependencies`, `devDependencies`). `None` when it is
 /// not there.

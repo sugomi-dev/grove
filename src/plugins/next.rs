@@ -74,7 +74,7 @@ fn mdx_plugins(root: &Path, contribution: &mut Contribution) {
         let provider = options["providerImportSource"].as_str();
         for name in plugins.chain(provider) {
             if !name.starts_with(['.', '/']) {
-                let package = grove_core::resolve::package_name(name).to_string();
+                let package = sugomi_core::resolve::package_name(name).to_string();
                 contribution.production_packages.insert(package);
             }
         }

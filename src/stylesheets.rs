@@ -39,7 +39,7 @@ pub fn packages(path: &Path) -> BTreeSet<String> {
                 Some(_) => {}
                 None if specifier.starts_with(['.', '/']) => {}
                 None => {
-                    packages.insert(grove_core::resolve::package_name(specifier).to_string());
+                    packages.insert(sugomi_core::resolve::package_name(specifier).to_string());
                 }
             }
         }

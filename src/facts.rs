@@ -209,7 +209,7 @@ pub fn analyze_markup(source: &str, path: &std::path::Path) -> Result<Facts, Str
 }
 
 fn analyze_with(source: &str, path: &std::path::Path, markup: bool) -> Result<Facts, String> {
-    grove_core::parse::parse(source, path, |program, semantic| {
+    sugomi_core::parse::parse(source, path, |program, semantic| {
         let mut analyzer = Analyzer {
             semantic,
             source,
@@ -1654,7 +1654,7 @@ fn names_a_file(value: &str) -> bool {
         && std::path::Path::new(value)
             .extension()
             .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| grove_core::source::EXTENSIONS.contains(&extension));
+            .is_some_and(|extension| sugomi_core::source::EXTENSIONS.contains(&extension));
     relative || in_package
 }
 

@@ -167,7 +167,7 @@ fn at<'v>(config: &'v Value, key: &str) -> Vec<&'v Value> {
 /// else the CLI's own (`typescript` is `@graphql-codegen/typescript`, the preset `client` is
 /// `@graphql-codegen/client-preset`). A scoped name is the package itself.
 fn expand(name: &str, preset: bool, context: &Context) -> String {
-    let package = grove_core::resolve::package_name(name).to_string();
+    let package = sugomi_core::resolve::package_name(name).to_string();
     if name.starts_with('@') {
         return package;
     }

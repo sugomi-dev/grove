@@ -8,12 +8,12 @@ default-members = [".", "crates/*"]
 [workspace.package]
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/sugomi-dev/grove"
+repository = "https://github.com/sugomi-dev/sugomi-js"
 
 [workspace.dependencies]
 dunce = "1"
 globset = "0.4"
-grove-core = { path = "crates/grove-core" }
+sugomi-core = { path = "crates/sugomi-core" }
 ignore = "0.4.35"
 lsp-server = "0.10.0"
 nodejs-built-in-modules = "1.0.0"
@@ -43,7 +43,7 @@ publish = false
 [dependencies]
 dunce.workspace = true
 globset.workspace = true
-grove-core.workspace = true
+sugomi-core.workspace = true
 ignore.workspace = true
 lsp-server.workspace = true
 nodejs-built-in-modules.workspace = true

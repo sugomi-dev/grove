@@ -97,7 +97,7 @@ fn tag_definition(context: &Context, path: &Path, source: &str, contribution: &m
     for field in TAG_FIELDS {
         for name in super::names(&definition[field]) {
             if !name.starts_with('.') {
-                let package = grove_core::resolve::package_name(name).to_string();
+                let package = sugomi_core::resolve::package_name(name).to_string();
                 contribution.production_packages.insert(package);
             } else if let Some(file) =
                 super::source_file(context.root, &folder.join(name).to_string_lossy())

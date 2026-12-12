@@ -10,13 +10,13 @@
     "color": "#10231A",
     "theme": "dark"
   },
-  "homepage": "https://github.com/sugomi-dev/grove#readme",
+  "homepage": "https://github.com/sugomi-dev/sugomi-js#readme",
   "bugs": {
-    "url": "https://github.com/sugomi-dev/grove/issues"
+    "url": "https://github.com/sugomi-dev/sugomi-js/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sugomi-dev/grove",
+    "url": "https://github.com/sugomi-dev/sugomi-js",
     "directory": "editors/vscode"
   },
   "engines": {

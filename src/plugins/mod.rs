@@ -731,7 +731,7 @@ impl Contribution {
             self.files.push(name);
         } else {
             self.packages
-                .insert(grove_core::resolve::package_name(&name).to_string());
+                .insert(sugomi_core::resolve::package_name(&name).to_string());
         }
     }
 
@@ -852,7 +852,7 @@ pub(crate) mod testing {
                 root,
                 declared: packages,
                 manifest,
-                files: &grove_core::walk::files(root),
+                files: &sugomi_core::walk::files(root),
             },
             &BTreeMap::new(),
         )

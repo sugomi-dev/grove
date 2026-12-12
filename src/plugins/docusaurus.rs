@@ -74,7 +74,7 @@ fn expand(name: &str, kind: &str, context: &Context) -> String {
     let candidates = match name.strip_prefix('@').map(|n| n.split_once('/')) {
         Some(None) => vec![format!("{name}/docusaurus-{kind}")],
         Some(Some((scope, rest))) => vec![
-            grove_core::resolve::package_name(name).to_string(),
+            sugomi_core::resolve::package_name(name).to_string(),
             format!("@{scope}/docusaurus-{kind}-{rest}"),
         ],
         None if name.starts_with("docusaurus-") => vec![name.to_string()],

@@ -526,8 +526,8 @@ fn findings_at(
 ) -> Result<Vec<Finding>, String> {
     let toplevel = git(root, &["rev-parse", "--show-toplevel"])
         .map_err(|e| format!("--since needs a git repository: {e}"))?;
-    let toplevel = grove_core::resolve::canonical(Path::new(toplevel.trim()));
-    let relative = grove_core::resolve::canonical(root)
+    let toplevel = sugomi_core::resolve::canonical(Path::new(toplevel.trim()));
+    let relative = sugomi_core::resolve::canonical(root)
         .strip_prefix(&toplevel)
         .expect("the project is inside its repository")
         .to_path_buf();

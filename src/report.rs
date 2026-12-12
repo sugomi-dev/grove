@@ -191,7 +191,7 @@ pub fn sarif(findings: &[Finding], stale: &[Finding], project: &Project, rules: 
             "tool": { "driver": {
                 "name": "prunr",
                 "version": env!("CARGO_PKG_VERSION"),
-                "informationUri": "https://github.com/sugomi-dev/grove",
+                "informationUri": "https://github.com/sugomi-dev/sugomi-js",
                 "rules": descriptors,
             } },
             "results": results,
@@ -314,7 +314,7 @@ pub(crate) fn position(finding: &Finding, project: &Project) -> (String, Option<
             let line = facts(file)
                 .require_lines
                 .iter()
-                .filter(|(specifier, _)| grove_core::resolve::package_name(specifier) == package)
+                .filter(|(specifier, _)| sugomi_core::resolve::package_name(specifier) == package)
                 .map(|(_, line)| *line)
                 .min();
             (file.clone(), line)
