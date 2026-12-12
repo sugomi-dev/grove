@@ -4,3 +4,4 @@
 pub mod detect;
 pub mod drift;
 pub mod example;
+pub mod report;
