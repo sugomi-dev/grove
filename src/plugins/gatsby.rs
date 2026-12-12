@@ -49,7 +49,7 @@ impl Plugin for Gatsby {
             if context.root.join(&local).is_dir() {
                 contribution.production.push(format!("{local}/gatsby-*"));
             } else {
-                let package = grove_core::resolve::package_name(name).to_string();
+                let package = sugomi_core::resolve::package_name(name).to_string();
                 contribution.production_packages.insert(package);
             }
         }

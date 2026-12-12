@@ -498,7 +498,7 @@ mod tests {
             ("a.js", "exports.used = 1;\n\nexports.unused = 2;\n"),
             ("b.js", "  const b = \"é\";\n"),
         ]);
-        let root = grove_core::resolve::canonical(dir.path());
+        let root = sugomi_core::resolve::canonical(dir.path());
         let (client, handle) = start(Path::new("/"), json!({ "rootUri": uri(&root) }));
         // The range covers the name of the finding. An unused file is the whole file, marked
         // unnecessary, so the editor fades it instead of underlining its first line.
@@ -590,7 +590,7 @@ mod tests {
             ("test.js", "require(\"./a\").tested;\n"),
             ("dead.js", "module.exports = 1;\n"),
         ]);
-        let root = grove_core::resolve::canonical(dir.path());
+        let root = sugomi_core::resolve::canonical(dir.path());
         let (client, handle) = start(&root, json!({}));
         published(&client, &root, 4);
         let document = |file: &str| json!({ "uri": uri(&root.join(file)) });
@@ -705,7 +705,7 @@ mod tests {
             ("index.js", ""),
             ("dead.js", ""),
         ]);
-        let root = grove_core::resolve::canonical(dir.path());
+        let root = sugomi_core::resolve::canonical(dir.path());
         let (client, handle) = start(&root, json!({}));
         let diagnostics = published(&client, &root, 1);
         assert_eq!(diagnostics[0].0, "dead.js");
@@ -744,7 +744,7 @@ mod tests {
             ("prunr.json", r#"{ "entries": { "production": [] } }"#),
             ("a b.js", ""),
         ]);
-        let root = grove_core::resolve::canonical(dir.path());
+        let root = sugomi_core::resolve::canonical(dir.path());
         let folders =
             json!({ "rootUri": null, "workspaceFolders": [{ "uri": uri(&root), "name": "x" }] });
         let (client, handle) = start(Path::new("/"), folders);

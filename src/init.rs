@@ -124,7 +124,7 @@ fn reads(pattern: &str) -> bool {
         .unwrap_or_default();
     match name.rsplit_once('.') {
         Some((_, extension)) if extension.chars().all(|c| c.is_ascii_alphanumeric()) => {
-            grove_core::source::EXTENSIONS.contains(&extension) || COMPILED.contains(&extension)
+            sugomi_core::source::EXTENSIONS.contains(&extension) || COMPILED.contains(&extension)
         }
         _ => true,
     }

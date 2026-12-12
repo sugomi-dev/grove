@@ -233,22 +233,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "grove-core"
-version = "0.0.0"
-dependencies = [
- "dunce",
- "ignore",
- "nodejs-built-in-modules",
- "oxc_allocator",
- "oxc_ast",
- "oxc_parser",
- "oxc_resolver",
- "oxc_semantic",
- "oxc_span",
- "tempfile",
-]
-
-[[package]]
 name = "halfbrown"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -864,7 +848,6 @@ version = "0.10.0"
 dependencies = [
  "dunce",
  "globset",
- "grove-core",
  "ignore",
  "lsp-server",
  "nodejs-built-in-modules",
@@ -878,6 +861,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "sugomi-core",
  "tempfile",
  "toml",
 ]
@@ -1173,6 +1157,22 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+
+[[package]]
+name = "sugomi-core"
+version = "0.0.0"
+dependencies = [
+ "dunce",
+ "ignore",
+ "nodejs-built-in-modules",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_parser",
+ "oxc_resolver",
+ "oxc_semantic",
+ "oxc_span",
+ "tempfile",
+]
 
 [[package]]
 name = "syn"

@@ -67,7 +67,7 @@ impl Plugin for Expo {
                     .production
                     .extend(source_file(context.root, plugin));
             } else {
-                let package = grove_core::resolve::package_name(plugin).to_string();
+                let package = sugomi_core::resolve::package_name(plugin).to_string();
                 contribution.production_packages.insert(package);
             }
         }

@@ -7,7 +7,7 @@ use oxc_span::Span;
 use crate::checks::Finding;
 use crate::facts::{ImportParts, Removal, Specifier};
 use crate::project::{FileId, Project};
-use grove_core::edit::{Edit, delete_lines, remove_items};
+use sugomi_core::edit::{Edit, delete_lines, remove_items};
 
 /// The changes one round of `prunr fix` makes.
 #[derive(Debug, Default)]
@@ -135,7 +135,7 @@ pub fn plan(project: &Project, findings: &[Finding], test_only: bool) -> Plan {
         plan.fixed.extend(fixed);
         plan.files.insert(
             file.clone(),
-            tidy(&source, grove_core::edit::apply(&source, &edits)),
+            tidy(&source, sugomi_core::edit::apply(&source, &edits)),
         );
     }
     plan.fixed

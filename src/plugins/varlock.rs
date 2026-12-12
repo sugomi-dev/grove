@@ -28,7 +28,7 @@ impl Plugin for Varlock {
             .into_iter()
             .flat_map(|path| env_files(&context.root.join(path)))
             .collect();
-        let root = grove_core::resolve::canonical(context.root);
+        let root = sugomi_core::resolve::canonical(context.root);
         let mut read = Vec::new();
         while let Some(path) = queue.pop() {
             let Ok(path) = dunce::canonicalize(&path) else {
@@ -49,7 +49,7 @@ impl Plugin for Varlock {
                             Some(at) => &descriptor[..=at],
                             None => descriptor,
                         };
-                        let package = grove_core::resolve::package_name(name);
+                        let package = sugomi_core::resolve::package_name(name);
                         contribution.production_packages.insert(package.to_string());
                     }
                     ("plugin", true) => {

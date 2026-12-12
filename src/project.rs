@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::facts::{Facts, ReexportKind, Use, analyze};
-use grove_core::resolve::{Resolver, Target};
-use grove_core::source::{EXTENSIONS, is_declaration};
+use sugomi_core::resolve::{Resolver, Target};
+use sugomi_core::source::{EXTENSIONS, is_declaration};
 
 /// A path relative to the project root, with `/` separators.
 pub type FileId = String;
@@ -520,7 +520,7 @@ fn config_paths(
         for (path, target, line) in found {
             // A file named through its package uses the package.
             if !path.starts_with('.') {
-                let package = grove_core::resolve::package_name(&path);
+                let package = sugomi_core::resolve::package_name(&path);
                 file.packages.insert(package.to_string());
             }
             named.insert(target.clone());
@@ -624,7 +624,7 @@ fn vendored(tracked: &[String]) -> BTreeSet<String> {
     tracked
         .iter()
         .filter_map(|path| path.rsplit_once("node_modules/").map(|(_, inside)| inside))
-        .map(|inside| grove_core::resolve::package_name(inside).to_string())
+        .map(|inside| sugomi_core::resolve::package_name(inside).to_string())
         .collect()
 }
 
@@ -694,7 +694,7 @@ fn script_file(dir: &Path, argument: &str, paths: &BTreeMap<PathBuf, FileId>) ->
     std::iter::once(path.clone())
         .chain(with_extension)
         .find(|path| path.is_file())
-        .and_then(|path| paths.get(&grove_core::resolve::canonical(&path)).cloned())
+        .and_then(|path| paths.get(&sugomi_core::resolve::canonical(&path)).cloned())
 }
 
 /// The files other than `from` that a require pattern in `from` can load: those the glob
@@ -771,10 +771,10 @@ impl Project {
     /// `load`, with plugins turned off or on by name, or given options (the `plugins` of
     /// `prunr.json`).
     pub fn load_with(root: &Path, plugins: &crate::config::Plugins) -> Result<Self, ProjectError> {
-        let root = grove_core::resolve::canonical(root);
+        let root = sugomi_core::resolve::canonical(root);
         // The repository's files, walked once: the packages, the plugins and the sources come
         // from them.
-        let walked = grove_core::walk::files(&root);
+        let walked = sugomi_core::walk::files(&root);
         let tracked = tracked(&root);
         let dirs: Vec<String> = std::iter::once(String::new())
             .chain(crate::workspaces::discover(&root, &walked))
@@ -880,7 +880,7 @@ impl Project {
             .map(|(id, _)| id.clone())
             .collect();
         let workspace_file = |specifier: &str| -> Option<(String, FileId)> {
-            let name = grove_core::resolve::package_name(specifier);
+            let name = sugomi_core::resolve::package_name(specifier);
             let &index = names.get(name)?;
             let subpath = &specifier[name.len()..];
             let candidates = if subpath.is_empty() {
@@ -946,7 +946,7 @@ impl Project {
                         && specifier.starts_with('.')
                         && let Some(dir) = from.parent().map(|dir| dir.join(specifier))
                         && dir.join("package.json").is_file()
-                        && let Some(dir) = file_id(&root, &grove_core::resolve::canonical(&dir))
+                        && let Some(dir) = file_id(&root, &sugomi_core::resolve::canonical(&dir))
                         && let Ok(manifest) = Manifest::load(&root, &dir)
                         && let Some(id) = package_file(
                             &resolver,
@@ -1040,7 +1040,7 @@ impl Project {
                     .decorated
                     .iter()
                     .filter(|(_, specifier, name)| {
-                        let library = grove_core::resolve::package_name(specifier);
+                        let library = sugomi_core::resolve::package_name(specifier);
                         registering.iter().any(|(l, d)| l == library && d == name)
                     })
                     .map(|(export, ..)| export.clone())
@@ -1048,7 +1048,7 @@ impl Project {
                 // Packages a library requires by the names passed to it.
                 let loaded = &contributions[workspace_index(&dir_names, id)].loaded_by_name;
                 for (specifier, key, value) in &facts.call_strings {
-                    let library = grove_core::resolve::package_name(specifier);
+                    let library = sugomi_core::resolve::package_name(specifier);
                     if !loaded.iter().any(|(l, k)| l == library && k == key) {
                         continue;
                     }
@@ -1071,7 +1071,7 @@ impl Project {
                         continue;
                     }
                     file.packages
-                        .insert(grove_core::resolve::package_name(value).to_string());
+                        .insert(sugomi_core::resolve::package_name(value).to_string());
                 }
                 file.type_only_packages = typed.difference(&runtime).cloned().collect();
                 file.unresolved
@@ -1091,7 +1091,7 @@ impl Project {
         for (id, file) in &files {
             let index = workspace_index(&dir_names, id);
             for (specifier, name, command) in &file.facts.commands {
-                let library = grove_core::resolve::package_name(specifier);
+                let library = sugomi_core::resolve::package_name(specifier);
                 let mut functions = contributions[index].command_functions.iter();
                 if let Some((_, _, binary)) =
                     functions.find(|(l, function, _)| l == library && function == name)

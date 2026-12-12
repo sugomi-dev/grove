@@ -1,8 +1,8 @@
 [package]
-name = "grove-core"
+name = "sugomi-core"
 version = "0.0.0"
 edition.workspace = true
-description = "What the tools of grove share: the files of a Node.js project, where its imports point and how to edit its sources"
+description = "What the sugomi-js tools share: the files of a Node.js project, where its imports point and how to edit its sources"
 license.workspace = true
 repository.workspace = true
 publish = false

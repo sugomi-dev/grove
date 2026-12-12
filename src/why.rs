@@ -193,7 +193,7 @@ fn package(
                 .facts
                 .require_lines
                 .iter()
-                .filter(|(specifier, _)| grove_core::resolve::package_name(specifier) == target)
+                .filter(|(specifier, _)| sugomi_core::resolve::package_name(specifier) == target)
                 .map(|(_, line)| *line)
                 .min()
                 .unwrap_or(1);

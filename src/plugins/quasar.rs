@@ -125,7 +125,7 @@ fn entry(context: &Context, path: &str, contribution: &mut Contribution) {
 fn file_or_package(context: &Context, folder: &str, name: &str, contribution: &mut Contribution) {
     match name.strip_prefix('~') {
         Some(package) => {
-            let package = grove_core::resolve::package_name(package).to_string();
+            let package = sugomi_core::resolve::package_name(package).to_string();
             contribution.production_packages.insert(package);
         }
         None => entry(context, &format!("{folder}/{name}"), contribution),

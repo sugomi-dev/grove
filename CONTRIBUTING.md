@@ -20,7 +20,7 @@ cargo llvm-cov --workspace --fail-under-lines 100 --fail-under-functions 100
   ferramenta, como Jest e Next.js, carrega por convenção ou configuração), `project` (o grafo),
   `checks`, `fix`, `report` e `cli`.
 - `tests/fixtures/<caso>/`: um mini projeto por comportamento, rodado por `tests/check.rs`.
-- `crates/grove-core/`: o núcleo que as ferramentas do grove compartilham: `source` (quais
+- `crates/sugomi-core/`: o núcleo que as ferramentas do sugomi-js compartilham: `source` (quais
   arquivos são fontes), `walk` (os arquivos do projeto), `parse` (o parse com oxc), `resolve` (para
   onde aponta um `require` ou `import`) e `edit` (edições no texto de um fonte).
 - `npm/`: o pacote `@prunr/prunr`, o launcher que executa o binário da plataforma e o script que
@@ -56,4 +56,4 @@ novo (por exemplo, o de uma plataforma nova) é criado uma vez, à mão, por um 
    minutos.
 3. Opcional: `npm deprecate <pacote>@0.0.0 "placeholder, install a real release"`.
 4. Ligar o pacote ao workflow de release:
-   `npm trust github <pacote> --file release.yml --repo sugomi-dev/grove --allow-publish --yes`.
+   `npm trust github <pacote> --file release.yml --repo sugomi-dev/sugomi-js --allow-publish --yes`.

@@ -90,13 +90,13 @@ impl Plugin for TypeScript {
 fn configure(options: &Value, contribution: &mut Contribution) {
     for name in names(&options["types"]) {
         let package = match name.starts_with('@') || name.contains('/') {
-            true => grove_core::resolve::package_name(name).to_string(),
+            true => sugomi_core::resolve::package_name(name).to_string(),
             false => format!("@types/{name}"),
         };
         contribution.production_packages.insert(package);
     }
     if let Some(source) = options["jsxImportSource"].as_str() {
-        let package = grove_core::resolve::package_name(source).to_string();
+        let package = sugomi_core::resolve::package_name(source).to_string();
         contribution.production_packages.insert(package);
     }
     for plugin in options["plugins"].as_array().into_iter().flatten() {

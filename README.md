@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sugomi-dev/grove/blob/main/README.md"><img src="https://img.shields.io/badge/lang-English-blue" alt="Read in English"></a>
-  <a href="https://github.com/sugomi-dev/grove/blob/main/README.pt-BR.md"><img src="https://img.shields.io/badge/lang-Portugu%C3%AAs%20(BR)-green" alt="Leia em português"></a>
+  <a href="https://github.com/sugomi-dev/sugomi-js/blob/main/README.md"><img src="https://img.shields.io/badge/lang-English-blue" alt="Read in English"></a>
+  <a href="https://github.com/sugomi-dev/sugomi-js/blob/main/README.pt-BR.md"><img src="https://img.shields.io/badge/lang-Portugu%C3%AAs%20(BR)-green" alt="Leia em português"></a>
 </p>
 
 ---
@@ -70,7 +70,7 @@ errors: 7, warnings: 1
 
 The package downloads only the binary for your platform (Linux x64/arm64, macOS x64/arm64,
 Windows x64), with no install script. The binaries are also attached to every
-[release](https://github.com/sugomi-dev/grove/releases), each with a `.sha256`.
+[release](https://github.com/sugomi-dev/sugomi-js/releases), each with a `.sha256`.
 
 ## Configuration
 
