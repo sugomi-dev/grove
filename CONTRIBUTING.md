@@ -46,7 +46,8 @@ envdrift. Ao fazer merge de um deles, o workflow `release`:
 1. compila os 5 binários de cada ferramenta e confere que os de Linux rodam em Alpine e Debian 11;
 2. anexa os binários da ferramenta lançada e os `.sha256` ao release dela no GitHub;
 3. publica no npm, com *trusted publishing* (OIDC, sem token), só a ferramenta lançada:
-   `@prunr/<plataforma>` e `@prunr/prunr`, ou `@sugomi-js/envdrift-<plataforma>` e
+   `@prunr/<plataforma>` e `@prunr/prunr` e, enquanto o escopo `@prunr` não é aposentado, também
+   `@sugomi-js/prunr-<plataforma>` e `@sugomi-js/prunr`; ou `@sugomi-js/envdrift-<plataforma>` e
    `@sugomi-js/envdrift`;
 4. instala do npm o pacote lançado em Linux, macOS e Windows e roda `npx <ferramenta> --version`;
 5. move a tag `v0` para o release, que é a versão das Actions de todas as ferramentas.

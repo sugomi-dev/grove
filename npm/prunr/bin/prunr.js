@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Runs the prunr binary of this platform, from its @prunr/<platform> package.
+// Runs the prunr binary of this platform, from the package of the platform among the optional
+// dependencies: @prunr/<platform> for @prunr/prunr, @sugomi-js/prunr-<platform> for
+// @sugomi-js/prunr.
 "use strict";
 
 const { spawnSync } = require("node:child_process");
@@ -13,9 +15,14 @@ function fail(message) {
   process.exit(2);
 }
 
+const { optionalDependencies } = require("../package.json");
+const platformPackage = Object.keys(optionalDependencies).find(
+  (name) => name.endsWith(`/${platform}`) || name.endsWith(`-${platform}`),
+);
+
 let binary;
 try {
-  binary = require.resolve(`@prunr/${platform}/${executable}`);
+  binary = require.resolve(`${platformPackage}/${executable}`);
 } catch {
   fail(
     `no binary for ${platform}. Supported: linux-x64, linux-arm64, darwin-x64, darwin-arm64, ` +
