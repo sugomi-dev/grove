@@ -1,21 +1,37 @@
-// Publishes the npm packages of one release: a @prunr/<platform> package per binary, then
-// @prunr/prunr, which depends on them. Run by .github/workflows/release.yml with npm trusted
+// Publishes the npm packages of one release of a tool: a package per platform binary, then the
+// tool's package, which depends on them. Run by .github/workflows/release.yml with npm trusted
 // publishing (OIDC), so no token is involved.
 //
-// usage: node npm/publish.mjs <version> <artifacts dir>
-// With DRY_RUN=1 it only packs each package and lists its files.
+// usage: node npm/publish.mjs <tool> <version> <artifacts dir>
+// The binaries are in <artifacts dir>/<tool>-<platform>/. With DRY_RUN=1 it only packs each
+// package and lists its files.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const [version, artifacts] = process.argv.slice(2);
-if (!version || !artifacts) {
-  throw new Error("usage: node npm/publish.mjs <version> <artifacts dir>");
+// Each tool: the name of the package of a platform, and the files copied next to its launcher.
+const tools = {
+  prunr: {
+    platformPackage: (platform) => `@prunr/${platform}`,
+    files: ["README.md", "LICENSE", "crates/prunr/schema.json"],
+  },
+  envdrift: {
+    platformPackage: (platform) => `@sugomi-js/envdrift-${platform}`,
+    files: ["crates/envdrift/README.md", "LICENSE"],
+  },
+};
+
+const [tool, version, artifacts] = process.argv.slice(2);
+if (!tools[tool] || !version || !artifacts) {
+  throw new Error(
+    `usage: node npm/publish.mjs <${Object.keys(tools).join(" | ")}> <version> <artifacts dir>`,
+  );
 }
+const { platformPackage, files } = tools[tool];
 
 const root = path.resolve(import.meta.dirname, "..");
-const main = JSON.parse(fs.readFileSync(path.join(root, "npm/prunr/package.json"), "utf8"));
+const main = JSON.parse(fs.readFileSync(path.join(root, `npm/${tool}/package.json`), "utf8"));
 const platforms = {
   "darwin-arm64": { os: "darwin", cpu: "arm64" },
   "darwin-x64": { os: "darwin", cpu: "x64" },
@@ -58,15 +74,15 @@ const common = {
 };
 
 for (const [platform, { os: system, cpu }] of Object.entries(platforms)) {
-  const name = `@prunr/${platform}`;
-  const executable = system === "win32" ? "prunr.exe" : "prunr";
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "prunr-"));
-  fs.copyFileSync(path.join(artifacts, `prunr-${platform}`, executable), path.join(directory, executable));
+  const name = platformPackage(platform);
+  const executable = system === "win32" ? `${tool}.exe` : tool;
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), `${tool}-`));
+  fs.copyFileSync(path.join(artifacts, `${tool}-${platform}`, executable), path.join(directory, executable));
   fs.chmodSync(path.join(directory, executable), 0o755);
   const manifest = {
     name,
     ...common,
-    description: `The prunr binary for ${platform}`,
+    description: `The ${tool} binary for ${platform}`,
     os: [system],
     cpu: [cpu],
     files: [executable],
@@ -75,9 +91,9 @@ for (const [platform, { os: system, cpu }] of Object.entries(platforms)) {
   publish(directory, name);
 }
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), "prunr-"));
-fs.cpSync(path.join(root, "npm/prunr"), directory, { recursive: true });
-for (const file of ["README.md", "LICENSE", "crates/prunr/schema.json"]) {
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), `${tool}-`));
+fs.cpSync(path.join(root, `npm/${tool}`), directory, { recursive: true });
+for (const file of files) {
   fs.copyFileSync(path.join(root, file), path.join(directory, path.basename(file)));
 }
 const manifest = { ...main, version };

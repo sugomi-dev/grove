@@ -1,3 +1,4 @@
 {
-  "crates/prunr": "0.10.0"
+  "crates/prunr": "0.10.0",
+  "crates/envdrift": "0.0.0"
 }

@@ -39,19 +39,23 @@ e o `npm pack` de cada pacote. A `main` só aceita PRs com tudo verde, por squas
 ## Releases
 
 O [release-please](https://github.com/googleapis/release-please) mantém um PR de release aberto
-com a próxima versão e o CHANGELOG. Ao fazer merge dele, o workflow `release`:
+para cada ferramenta com commits novos na pasta dela (`crates/prunr`, `crates/envdrift`), com a
+próxima versão e o CHANGELOG. As tags são `v0.x.y` para o prunr e `envdrift-v0.x.y` para o
+envdrift. Ao fazer merge de um deles, o workflow `release`:
 
-1. compila os 5 binários e confere que os de Linux rodam em Alpine e Debian 11;
-2. anexa os binários e os `.sha256` ao release do GitHub;
-3. publica `@prunr/<plataforma>` e `@prunr/prunr` no npm com *trusted publishing* (OIDC, sem
-   token);
-4. instala `@prunr/prunr` do npm em Linux, macOS e Windows e roda `npx prunr --version`.
+1. compila os 5 binários de cada ferramenta e confere que os de Linux rodam em Alpine e Debian 11;
+2. anexa os binários da ferramenta lançada e os `.sha256` ao release dela no GitHub;
+3. publica no npm, com *trusted publishing* (OIDC, sem token), só a ferramenta lançada:
+   `@prunr/<plataforma>` e `@prunr/prunr`, ou `@sugomi-js/envdrift-<plataforma>` e
+   `@sugomi-js/envdrift`;
+4. instala do npm o pacote lançado em Linux, macOS e Windows e roda `npx <ferramenta> --version`;
+5. move a tag `v0` para o release, que é a versão das Actions de todas as ferramentas.
 
 ### Um pacote npm novo
 
 O npm só aceita configurar *trusted publishing* num pacote que já existe. Por isso, um pacote
 novo (por exemplo, o de uma plataforma nova) é criado uma vez, à mão, por um dono da org
-`@prunr`, antes do release que o publica:
+(`@prunr` ou `@sugomi-js`), antes do release que o publica:
 
 1. Publicar um placeholder `0.0.0`: numa pasta vazia, um `package.json` com `name`,
    `"version": "0.0.0"`, `license` e `repository`, e `npm publish --access public`.

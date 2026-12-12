@@ -21,11 +21,16 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    # Each tool is a package of release-please, named by its folder: these are prunr's.
+    # Each tool is a package of release-please, named by its folder. `created`, `tag` and
+    # `version` are prunr's; envdrift's are prefixed.
     outputs:
+      any: ${{ steps.release.outputs.releases_created }}
       created: ${{ steps.release.outputs['crates/prunr--release_created'] }}
       tag: ${{ steps.release.outputs['crates/prunr--tag_name'] }}
       version: ${{ steps.release.outputs['crates/prunr--version'] }}
+      envdrift-created: ${{ steps.release.outputs['crates/envdrift--release_created'] }}
+      envdrift-tag: ${{ steps.release.outputs['crates/envdrift--tag_name'] }}
+      envdrift-version: ${{ steps.release.outputs['crates/envdrift--version'] }}
     steps:
       # A token of its own, so the release PR runs the required checks: GitHub runs no
       # workflow for a PR opened with GITHUB_TOKEN. Until the secret exists, there is no
@@ -48,12 +53,13 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # The Action is used by its major version (`sugomi-dev/prunr@v0`): each release moves that
-  # tag to itself.
+  # The Actions are used by a major version (`sugomi-dev/prunr@v0`,
+  # `sugomi-dev/sugomi-js/envdrift@v0`), a tag the tools share: a release of any of them moves
+  # the tag of its major version to itself. Each Action runs the latest npm release of its tool.
   major-tag:
     name: Move the major tag
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    if: needs.release-please.outputs.any == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -62,17 +68,22 @@ jobs:
         with:
           fetch-depth: 0
       - env:
-          TAG: ${{ needs.release-please.outputs.tag }}
-          VERSION: ${{ needs.release-please.outputs.version }}
+          RELEASES: >-
+            ${{ needs.release-please.outputs.tag }} ${{ needs.release-please.outputs.version }}
+            ${{ needs.release-please.outputs.envdrift-tag }} ${{ needs.release-please.outputs.envdrift-version }}
         run: |
-          major="v${VERSION%%.*}"
-          git tag -f "$major" "$TAG"
-          git push -f origin "refs/tags/$major"
+          set -- $RELEASES
+          while [ "$#" -ge 2 ]; do
+            major="v${2%%.*}"
+            git tag -f "$major" "$1"
+            git push -f origin "refs/tags/$major"
+            shift 2
+          done
 
   build:
     name: Build (${{ matrix.platform }})
     needs: release-please
-    if: ${{ !cancelled() && (needs.release-please.outputs.created == 'true' || github.event_name == 'pull_request') }}
+    if: ${{ !cancelled() && (needs.release-please.outputs.any == 'true' || github.event_name == 'pull_request') }}
     strategy:
       matrix:
         include:
@@ -87,18 +98,25 @@ jobs:
       - if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --locked --target ${{ matrix.target }}
-      - name: Collect the binary
+      - run: cargo build --release --locked --target ${{ matrix.target }} -p prunr -p envdrift
+      - name: Collect the binaries
         shell: bash
         run: |
-          mkdir dist
-          executable=prunr
-          if [[ "${{ matrix.platform }}" == win32-* ]]; then executable=prunr.exe; fi
-          cp "target/${{ matrix.target }}/release/$executable" dist/
+          for tool in prunr envdrift; do
+            mkdir -p "dist/$tool"
+            executable=$tool
+            if [[ "${{ matrix.platform }}" == win32-* ]]; then executable=$tool.exe; fi
+            cp "target/${{ matrix.target }}/release/$executable" "dist/$tool/"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: prunr-${{ matrix.platform }}
-          path: dist/
+          path: dist/prunr/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: envdrift-${{ matrix.platform }}
+          path: dist/envdrift/
           if-no-files-found: error
 
   static:
@@ -116,40 +134,52 @@ jobs:
         with:
           name: prunr-${{ matrix.platform }}
           path: bin
-      - run: chmod +x bin/prunr
+      - uses: actions/download-artifact@v8
+        with:
+          name: envdrift-${{ matrix.platform }}
+          path: bin
+      - run: chmod +x bin/prunr bin/envdrift
       - name: Run on Alpine (musl) and Debian 11 (old glibc)
         run: |
           for image in alpine:3 debian:11; do
-            docker run --rm -v "$PWD/bin:/opt/prunr:ro" "$image" /opt/prunr/prunr --version
+            for tool in prunr envdrift; do
+              docker run --rm -v "$PWD/bin:/opt/bin:ro" "$image" "/opt/bin/$tool" --version
+            done
           done
 
   assets:
     name: Attach binaries to the GitHub release
     needs: [release-please, static]
-    if: ${{ !cancelled() && needs.release-please.outputs.created == 'true' && needs.static.result == 'success' }}
+    if: ${{ !cancelled() && needs.release-please.outputs.any == 'true' && needs.static.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: prunr-*
           path: artifacts
       - name: Archive and upload
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.release-please.outputs.tag }}
+          # The tag of each tool released, empty for one that was not.
+          PRUNR_TAG: ${{ needs.release-please.outputs.created == 'true' && needs.release-please.outputs.tag || '' }}
+          ENVDRIFT_TAG: ${{ needs.release-please.outputs.envdrift-created == 'true' && needs.release-please.outputs.envdrift-tag || '' }}
         run: |
-          mkdir upload
-          for dir in artifacts/prunr-*; do
-            platform="${dir#artifacts/}"
-            chmod +x "$dir"/* || true
-            tar -czf "upload/$platform.tar.gz" -C "$dir" .
-          done
-          cd upload
-          for file in *.tar.gz; do sha256sum "$file" > "$file.sha256"; done
-          gh release upload "$TAG" ./* --clobber
+          upload() {
+            local tool=$1 tag=$2
+            [ -n "$tag" ] || return 0
+            mkdir "upload-$tool"
+            for dir in artifacts/"$tool"-*; do
+              platform="${dir#artifacts/}"
+              chmod +x "$dir"/* || true
+              tar -czf "upload-$tool/$platform.tar.gz" -C "$dir" .
+            done
+            (cd "upload-$tool" && for file in *.tar.gz; do sha256sum "$file" > "$file.sha256"; done)
+            gh release upload "$tag" "upload-$tool"/* --clobber
+          }
+          upload prunr "$PRUNR_TAG"
+          upload envdrift "$ENVDRIFT_TAG"
 
   npm:
     name: npm packages
@@ -167,13 +197,20 @@ jobs:
           registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@v8
         with:
-          pattern: prunr-*
           path: artifacts
-      - name: Publish (pack only on a pull request)
+      # Each tool is published only by its own release; a pull request packs both.
+      - name: prunr (pack only on a pull request)
+        if: needs.release-please.outputs.created == 'true' || github.event_name == 'pull_request'
         env:
           DRY_RUN: ${{ github.event_name == 'pull_request' && '1' || '' }}
           VERSION: ${{ needs.release-please.outputs.version || '0.0.0-dry-run' }}
-        run: node npm/publish.mjs "$VERSION" artifacts
+        run: node npm/publish.mjs prunr "$VERSION" artifacts
+      - name: envdrift (pack only on a pull request)
+        if: needs.release-please.outputs.envdrift-created == 'true' || github.event_name == 'pull_request'
+        env:
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          VERSION: ${{ needs.release-please.outputs.envdrift-version || '0.0.0-dry-run' }}
+        run: node npm/publish.mjs envdrift "$VERSION" artifacts
 
   vscode:
     name: VS Code extension
@@ -213,12 +250,18 @@ jobs:
           if [ -n "$OVSX_PAT" ]; then npx ovsx publish prunr.vsix; fi
 
   smoke:
-    name: npm install works (${{ matrix.os }})
+    name: npm install works (${{ matrix.tool }}, ${{ matrix.os }})
     needs: [release-please, npm]
-    if: ${{ !cancelled() && needs.release-please.outputs.created == 'true' && needs.npm.result == 'success' }}
+    if: ${{ !cancelled() && needs.release-please.outputs.any == 'true' && needs.npm.result == 'success' }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        tool: [prunr, envdrift]
+        include:
+          - tool: prunr
+            package: "@prunr/prunr"
+          - tool: envdrift
+            package: "@sugomi-js/envdrift"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/setup-node@v7
@@ -227,13 +270,25 @@ jobs:
       - name: Install and run
         shell: bash
         env:
-          VERSION: ${{ needs.release-please.outputs.version }}
+          # Empty for a tool that was not released: there is nothing to install then.
+          PRUNR_VERSION: ${{ needs.release-please.outputs.created == 'true' && needs.release-please.outputs.version || '' }}
+          ENVDRIFT_VERSION: ${{ needs.release-please.outputs.envdrift-created == 'true' && needs.release-please.outputs.envdrift-version || '' }}
+          TOOL: ${{ matrix.tool }}
+          PACKAGE: ${{ matrix.package }}
         # npm takes a few minutes to serve a new version, so this retries for up to ten minutes.
         run: |
+          case "$TOOL" in
+            prunr) VERSION=$PRUNR_VERSION ;;
+            envdrift) VERSION=$ENVDRIFT_VERSION ;;
+          esac
+          if [ -z "$VERSION" ]; then
+            echo "$TOOL was not released"
+            exit 0
+          fi
           mkdir smoke && cd smoke && npm init -y > /dev/null
           for attempt in $(seq 1 30); do
-            if npm i -D "@prunr/prunr@$VERSION" && test "$(npx --no-install prunr --version)" = "prunr $VERSION"; then
-              echo "installed and ran prunr $VERSION"
+            if npm i -D "$PACKAGE@$VERSION" && test "$(npx --no-install "$TOOL" --version)" = "$TOOL $VERSION"; then
+              echo "installed and ran $TOOL $VERSION"
               exit 0
             fi
             echo "not served by the registry yet, retrying in 20s"
