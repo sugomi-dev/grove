@@ -303,6 +303,26 @@ No drift, 1 unresolvable
     }
 
     #[test]
+    fn a_kind_of_drift_that_is_not_there_has_no_section() {
+        let orphan_only = Drift {
+            orphans: vec![Documented {
+                name: "OLD".into(),
+                line: 2,
+            }],
+            ..clean()
+        };
+        assert_eq!(
+            human(&orphan_only, ".env.example", false),
+            "\
+Orphans in .env.example: documented, read by nothing
+  OLD  .env.example:2
+
+1 orphan
+"
+        );
+    }
+
+    #[test]
     fn colors_mark_the_sections_names_and_places() {
         let painted = human(&drifted(), ".env.example", true);
         assert!(painted.contains("\x1b[1;31mMissing from .env.example\x1b[0m"));

@@ -136,18 +136,14 @@ impl<'a> Detector<'_, 'a> {
                 _ => {}
             }
         } else if let Some(origin) = self.env_of(init) {
-            let rest = match &declarator.id {
-                BindingPattern::BindingIdentifier(ident) => Some(ident),
-                BindingPattern::ObjectPattern(object) => match object.rest.as_deref() {
-                    Some(rest) => match &rest.argument {
-                        BindingPattern::BindingIdentifier(ident) => Some(ident),
-                        _ => None,
-                    },
-                    None => None,
-                },
-                _ => None,
+            let alias = match &declarator.id {
+                BindingPattern::ObjectPattern(object) => object
+                    .rest
+                    .as_deref()
+                    .and_then(|rest| rest.argument.get_binding_identifier()),
+                id => id.get_binding_identifier(),
             };
-            if let Some(ident) = rest {
+            if let Some(ident) = alias {
                 self.env.insert(ident.symbol_id(), origin);
             }
         }
@@ -417,6 +413,19 @@ mod tests {
         assert_eq!(
             found_in("index.ts", source),
             ["FLAG@1:5", "CAST@2:1", "PAREN@3:1", "GLOBAL@4:1"]
+        );
+    }
+
+    #[test]
+    fn other_members_of_process_and_other_objects_are_not_env() {
+        let source = "import { env } from 'node:process';\nimport { argv } from 'process';\n\
+                      import { env as other } from './config.js';\nlet unset;\n\
+                      const { argv: args } = process;\nconst [first] = process;\n\
+                      const [second] = process.env;\nother['X'];\n'A' in other;\n\
+                      process['env'].BRACKETED; env.FROM_IMPORT;";
+        assert_eq!(
+            found_in("index.mjs", source),
+            ["BRACKETED@10:1", "FROM_IMPORT@10:27"]
         );
     }
 

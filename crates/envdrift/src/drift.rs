@@ -155,6 +155,12 @@ mod tests {
 
     #[test]
     fn a_documented_variable_nothing_reads_is_an_orphan_unless_mentioned_outside_the_code() {
+        assert_eq!(
+            drift(&documented(&["A", "B", "C"]), &[], &nowhere)
+                .orphans
+                .len(),
+            3
+        );
         let found = drift(&documented(&["A", "B", "C"]), &[], &|name| name == "B");
         assert_eq!(
             found.orphans,
