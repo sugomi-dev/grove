@@ -1,6 +1,6 @@
 [package]
 name = "envdrift"
-version = "0.0.0"
+version = "0.1.0"
 edition.workspace = true
 description = "Finds the drift between the environment variables a Node.js project uses and its .env.example"
 license.workspace = true
