@@ -12,7 +12,9 @@ qualquer coisa.
 ## O repositório: sugomi-js
 
 Este repositório é o `sugomi-js`, o monorepo das ferramentas da sugomi para projetos Node.js. É um
-workspace Cargo: o prunr é o pacote da raiz, e os outros crates ficam em `crates/`.
+workspace Cargo sem pacote na raiz: cada ferramenta é um crate em `crates/` (o prunr em
+`crates/prunr`), lançado sozinho pelo release-please. Um commit conta para uma ferramenta só quando
+toca a pasta dela; uma mudança na raiz (CI, docs, `Cargo.lock`) não lança nada.
 
 - `crates/sugomi-core` é o que as ferramentas compartilham: quais arquivos são fontes, o parse
   com oxc, a resolução de `require()` e `import`, e a edição de fontes. **Nada nele conhece uma
@@ -56,7 +58,7 @@ com falso positivo leva alguém a apagar código vivo, então isso não é negoc
 ## Estrutura de testes
 
 - **Unitários** junto de cada módulo (parser, resolver, grafo, baseline, config).
-- **Fixtures** em `tests/fixtures/<caso>/`: um mini projeto CommonJS por comportamento, com
+- **Fixtures** em `crates/prunr/tests/fixtures/<caso>/`: um mini projeto CommonJS por comportamento, com
   `package.json`, `prunr.json` e a saída esperada escrita no próprio teste. Um
   comportamento novo do grafo começa por uma fixture nova.
 - **Teste de aceite** contra um projeto CommonJS real de referência, rodado localmente (privado,
@@ -65,11 +67,11 @@ com falso positivo leva alguém a apagar código vivo, então isso não é negoc
 ## Plugins
 
 Cada tecnologia JS/TS (Jest, Vitest, Vite, React, Next.js, NestJS, Vue...) é um plugin em
-`src/plugins/`, nunca um caso especial no núcleo (`facts`, `project`, `checks`). Para adicionar
+`crates/prunr/src/plugins/`, nunca um caso especial no núcleo (`facts`, `project`, `checks`). Para adicionar
 uma:
 
-1. Uma fixture em `tests/fixtures/<tecnologia>/` com a saída esperada, falhando.
-2. Um arquivo `src/plugins/<tecnologia>.rs` com um tipo que implementa `Plugin`: `name` é o pacote
+1. Uma fixture em `crates/prunr/tests/fixtures/<tecnologia>/` com a saída esperada, falhando.
+2. Um arquivo `crates/prunr/src/plugins/<tecnologia>.rs` com um tipo que implementa `Plugin`: `name` é o pacote
    que o ativa; `contribute` lê a configuração com `static_config` (nunca a executa) e acrescenta
    à `Contribution`. Os testes unitários ficam no próprio arquivo.
 3. O plugin entra em `PLUGINS`, e o teste que fixa essa lista é atualizado.
@@ -78,7 +80,7 @@ uma:
    mesmo PR.
 
 Uma ferramenta cuja configuração só nomeia pacotes (ESLint, Babel...) não precisa de código: é
-um `Tool` em `src/plugins/tools.rs`, com os arquivos de configuração e as chaves que nomeiam
+um `Tool` em `crates/prunr/src/plugins/tools.rs`, com os arquivos de configuração e as chaves que nomeiam
 pacotes.
 
 ## Commits e PRs

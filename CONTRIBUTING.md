@@ -15,11 +15,12 @@ cargo llvm-cov --workspace --fail-under-lines 100 --fail-under-functions 100
 
 ## Estrutura
 
-- `src/`: `config` (prunr.json), `facts` (o que um arquivo exige, importa e exporta),
+- `crates/prunr/src/`: `config` (prunr.json), `facts` (o que um arquivo exige, importa e exporta),
   `scripts` (o que os `scripts` do `package.json` rodam), `workspaces` (os pacotes de um monorepo), `plugins` (o que cada
   ferramenta, como Jest e Next.js, carrega por convenção ou configuração), `project` (o grafo),
   `checks`, `fix`, `report` e `cli`.
-- `tests/fixtures/<caso>/`: um mini projeto por comportamento, rodado por `tests/check.rs`.
+- `crates/prunr/tests/fixtures/<caso>/`: um mini projeto por comportamento, rodado por
+  `crates/prunr/tests/check.rs`.
 - `crates/sugomi-core/`: o núcleo que as ferramentas do sugomi-js compartilham: `source` (quais
   arquivos são fontes), `walk` (os arquivos do projeto), `parse` (o parse com oxc), `resolve` (para
   onde aponta um `require` ou `import`) e `edit` (edições no texto de um fonte).

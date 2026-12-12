@@ -17,8 +17,8 @@ morto isso é essencial: um falso positivo leva alguém a apagar código vivo.
 ## Estrutura de testes
 
 - **Unitários** junto de cada módulo (parser, resolver, grafo, baseline, config).
-- **Fixtures** em `tests/fixtures/<caso>/`: um mini projeto CommonJS por comportamento, com
-  `package.json`, `prunr.json` e a saída esperada escrita no próprio teste (`tests/check.rs`).
+- **Fixtures** em `crates/prunr/tests/fixtures/<caso>/`: um mini projeto CommonJS por comportamento, com
+  `package.json`, `prunr.json` e a saída esperada escrita no próprio teste (`crates/prunr/tests/check.rs`).
 - **Teste de aceite** contra um projeto CommonJS real de referência, rodado localmente, já que
   ele é privado e fica fora do CI público.
 

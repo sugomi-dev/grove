@@ -18,14 +18,14 @@ jobs:
       - name: A clean project passes
         uses: ./
         with:
-          working-directory: tests/fixtures/clean
+          working-directory: crates/prunr/tests/fixtures/clean
 
       - name: A project with findings fails
         id: findings
         continue-on-error: true
         uses: ./
         with:
-          working-directory: tests/fixtures/example
+          working-directory: crates/prunr/tests/fixtures/example
           format: markdown
 
       - name: It failed with findings

@@ -1,9 +1,8 @@
 [workspace]
-# A glob on purpose: release-please bumps every member it finds by path to the version of the
-# release, and it finds none through a glob, so a release of prunr bumps only prunr.
+# Each tool is a crate of its own, released on its own by release-please: the root is no
+# package, so a commit counts for a tool only when it touches the tool's folder.
 members = ["crates/*"]
-# `cargo test`, `clippy` and `llvm-cov` at the root cover every crate, not only prunr.
-default-members = [".", "crates/*"]
+resolver = "3"
 
 [workspace.package]
 edition = "2024"
@@ -30,37 +29,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
 toml = "0.9"
-
-[package]
-name = "prunr"
-version = "0.10.0"
-edition.workspace = true
-description = "Dead code detector for Node.js, with CommonJS as a first-class citizen"
-license.workspace = true
-repository.workspace = true
-publish = false
-
-[dependencies]
-dunce.workspace = true
-globset.workspace = true
-sugomi-core.workspace = true
-ignore.workspace = true
-lsp-server.workspace = true
-nodejs-built-in-modules.workspace = true
-oxc_allocator.workspace = true
-oxc_ast.workspace = true
-oxc_parser.workspace = true
-oxc_semantic.workspace = true
-oxc_span.workspace = true
-rayon.workspace = true
-regex.workspace = true
-schemars.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-toml.workspace = true
-
-[dev-dependencies]
-tempfile.workspace = true
 
 [profile.release]
 strip = true

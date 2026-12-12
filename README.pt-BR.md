@@ -67,7 +67,7 @@ unresolved-require    src/index.js: require(process.env.PLUGIN) (warning)
 errors: 7, warnings: 1
 ```
 
-(É a saída do projeto em [`tests/fixtures/example/`](tests/fixtures/example/).)
+(É a saída do projeto em [`tests/fixtures/example/`](crates/prunr/tests/fixtures/example/).)
 
 O pacote baixa só o binário da sua plataforma (Linux x64/arm64, macOS x64/arm64, Windows x64),
 sem script de instalação. Os binários também estão em cada

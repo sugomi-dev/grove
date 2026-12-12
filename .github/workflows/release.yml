@@ -21,10 +21,11 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    # Each tool is a package of release-please, named by its folder: these are prunr's.
     outputs:
-      created: ${{ steps.release.outputs.release_created }}
-      tag: ${{ steps.release.outputs.tag_name }}
-      version: ${{ steps.release.outputs.version }}
+      created: ${{ steps.release.outputs['crates/prunr--release_created'] }}
+      tag: ${{ steps.release.outputs['crates/prunr--tag_name'] }}
+      version: ${{ steps.release.outputs['crates/prunr--version'] }}
     steps:
       # A token of its own, so the release PR runs the required checks: GitHub runs no
       # workflow for a PR opened with GITHUB_TOKEN. Until the secret exists, there is no

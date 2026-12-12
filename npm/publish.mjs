@@ -77,8 +77,8 @@ for (const [platform, { os: system, cpu }] of Object.entries(platforms)) {
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "prunr-"));
 fs.cpSync(path.join(root, "npm/prunr"), directory, { recursive: true });
-for (const file of ["README.md", "LICENSE", "schema.json"]) {
-  fs.copyFileSync(path.join(root, file), path.join(directory, file));
+for (const file of ["README.md", "LICENSE", "crates/prunr/schema.json"]) {
+  fs.copyFileSync(path.join(root, file), path.join(directory, path.basename(file)));
 }
 const manifest = { ...main, version };
 for (const dependency of Object.keys(manifest.optionalDependencies)) {
