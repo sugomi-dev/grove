@@ -34,7 +34,7 @@ point: adjust the file types and the command to your project.
 Install the [prunr](https://marketplace.visualstudio.com/items?itemName=sugomi-dev.prunr)
 extension from the Marketplace (`ext install sugomi-dev.prunr`). It only starts `prunr lsp` in a
 workspace with a `prunr.json`. Each release also attaches `prunr.vsix` to its
-[release page](https://github.com/sugomi-dev/prunr/releases), to install with "Extensions: Install
+[release page](https://github.com/sugomi-dev/grove/releases), to install with "Extensions: Install
 from VSIX...". The `prunr.path` setting points to a binary; empty, it runs the project's prunr with
 `npx`.
 

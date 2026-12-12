@@ -191,7 +191,7 @@ pub fn sarif(findings: &[Finding], stale: &[Finding], project: &Project, rules: 
             "tool": { "driver": {
                 "name": "prunr",
                 "version": env!("CARGO_PKG_VERSION"),
-                "informationUri": "https://github.com/sugomi-dev/prunr",
+                "informationUri": "https://github.com/sugomi-dev/grove",
                 "rules": descriptors,
             } },
             "results": results,

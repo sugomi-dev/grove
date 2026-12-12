@@ -4,7 +4,7 @@ version = "0.10.0"
 edition = "2024"
 description = "Dead code detector for Node.js, with CommonJS as a first-class citizen"
 license = "MIT"
-repository = "https://github.com/sugomi-dev/prunr"
+repository = "https://github.com/sugomi-dev/grove"
 publish = false
 
 [dependencies]

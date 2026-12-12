@@ -10,13 +10,13 @@
     "color": "#10231A",
     "theme": "dark"
   },
-  "homepage": "https://github.com/sugomi-dev/prunr#readme",
+  "homepage": "https://github.com/sugomi-dev/grove#readme",
   "bugs": {
-    "url": "https://github.com/sugomi-dev/prunr/issues"
+    "url": "https://github.com/sugomi-dev/grove/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sugomi-dev/prunr",
+    "url": "https://github.com/sugomi-dev/grove",
     "directory": "editors/vscode"
   },
   "engines": {

@@ -3,11 +3,11 @@
 Dead code in a Node.js project, right in the editor:
 - unused files, exports and types;
 - unused, undeclared or misplaced dependencies;
-- circular imports, and the rest of what [prunr](https://github.com/sugomi-dev/prunr) finds.
+- circular imports, and the rest of what [prunr](https://github.com/sugomi-dev/grove) finds.
 
 prunr follows CommonJS (`require`, `module.exports`) as well as ES modules and TypeScript.
 
-![An unused import and an unused export underlined in a CommonJS file, with the count of findings of each file in the explorer](https://raw.githubusercontent.com/sugomi-dev/prunr/main/editors/vscode/images/diagnostics.png)
+![An unused import and an unused export underlined in a CommonJS file, with the count of findings of each file in the explorer](https://raw.githubusercontent.com/sugomi-dev/grove/main/editors/vscode/images/diagnostics.png)
 
 The extension starts `prunr lsp`, prunr's language server. The analysis, the `prunr.json` and the
 findings are the same as `prunr check` in the terminal or in CI, so what the editor shows is what
@@ -56,7 +56,7 @@ as used.
 
 The findings are configured in `prunr.json`, as for the command line. In it, `entries`, `ignore`
 and `rules` set the entries, the ignored files and the severity of each finding. See the
-[configuration guide](https://github.com/sugomi-dev/prunr/blob/main/README.md#configuration).
+[configuration guide](https://github.com/sugomi-dev/grove/blob/main/README.md#configuration).
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -65,7 +65,7 @@ and `rules` set the entries, the ignored files and the severity of each finding.
 ## Other editors
 
 `prunr lsp` works with any editor that has a language server client, such as Neovim and Helix.
-See [Editors](https://github.com/sugomi-dev/prunr/blob/main/docs/guide/en/editors.md).
+See [Editors](https://github.com/sugomi-dev/grove/blob/main/docs/guide/en/editors.md).
 
 ## Development
 
