@@ -2,4 +2,5 @@
 //! `.env.example` documents.
 
 pub mod detect;
+pub mod drift;
 pub mod example;
