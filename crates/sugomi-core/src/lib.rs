@@ -2,6 +2,7 @@
 //! `import`s point, and how to edit its sources. Nothing here knows about any one tool.
 
 pub mod edit;
+pub mod github;
 pub mod parse;
 pub mod resolve;
 pub mod source;

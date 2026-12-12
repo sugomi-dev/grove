@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
+use sugomi_core::github::{data, property};
 
 use crate::checks::Finding;
 use crate::config::Rules;
@@ -348,18 +349,6 @@ fn in_workspace(package: &str, workspace: &Option<String>) -> String {
         Some(dir) => format!("{package} ({dir})"),
         None => package.to_string(),
     }
-}
-
-/// An annotation's message, escaped as GitHub Actions expects.
-fn data(text: &str) -> String {
-    text.replace('%', "%25")
-        .replace('\r', "%0D")
-        .replace('\n', "%0A")
-}
-
-/// An annotation's property value, escaped as GitHub Actions expects.
-fn property(text: &str) -> String {
-    data(text).replace(':', "%3A").replace(',', "%2C")
 }
 
 /// What a finding adds after its detail.
