@@ -179,15 +179,12 @@ fn load(root: &Path, name: &str, contribution: &mut Contribution) {
     let stem = path
         .rsplit_once('.')
         .map_or(path.as_str(), |(stem, _)| stem);
-    let found = std::iter::once(path.clone())
-        .chain(
-            super::super::project::source_extensions()
-                .iter()
-                .flat_map(|extension| {
-                    [format!("{path}.{extension}"), format!("{stem}.{extension}")]
-                }),
-        )
-        .find(|candidate| root.join(candidate).is_file());
+    let found =
+        std::iter::once(path.clone())
+            .chain(grove_core::source::EXTENSIONS.iter().flat_map(|extension| {
+                [format!("{path}.{extension}"), format!("{stem}.{extension}")]
+            }))
+            .find(|candidate| root.join(candidate).is_file());
     match found {
         Some(file) => contribution.reference(&format!("./{file}")),
         None => contribution.reference(name),

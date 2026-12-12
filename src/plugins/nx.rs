@@ -75,7 +75,7 @@ impl Plugin for Nx {
 fn package(name: Option<&str>, contribution: &mut Contribution) {
     if let Some(name) = name {
         let name = name.split(':').next().unwrap_or_default();
-        let package = crate::resolve::package_name(name).to_string();
+        let package = grove_core::resolve::package_name(name).to_string();
         contribution.packages.insert(package);
     }
 }

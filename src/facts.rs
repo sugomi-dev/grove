@@ -8,7 +8,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, AssignmentExpression, AssignmentTarget, BinaryOperator,
     BindingIdentifier, BindingPattern, CallExpression, Class, ClassElement, Declaration,
@@ -20,9 +19,8 @@ use oxc_ast::ast::{
     TemplateLiteral, UnaryOperator, VariableDeclarator,
 };
 use oxc_ast::{AstKind, Comment};
-use oxc_parser::{ParseOptions, Parser};
-use oxc_semantic::{NodeId, Semantic, SemanticBuilder, SymbolFlags, SymbolId};
-use oxc_span::{GetSpan, SourceType, Span};
+use oxc_semantic::{NodeId, Semantic, SymbolFlags, SymbolId};
+use oxc_span::{GetSpan, Span};
 
 /// A `require()` or `import` with a static specifier and how the file uses what it returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -211,121 +209,102 @@ pub fn analyze_markup(source: &str, path: &std::path::Path) -> Result<Facts, Str
 }
 
 fn analyze_with(source: &str, path: &std::path::Path, markup: bool) -> Result<Facts, String> {
-    let allocator = Allocator::default();
-    let source_type = SourceType::from_path(path).unwrap_or(SourceType::cjs());
-    // JSX is common in `.js` files (Create React App, webpack examples), and a CommonJS module
-    // can `return` at its top level.
-    let source_type = match source_type.is_typescript() {
-        true => source_type,
-        false => source_type.with_jsx(true),
-    };
-    let options = ParseOptions {
-        allow_return_outside_function: true,
-        ..ParseOptions::default()
-    };
-    let parsed = Parser::new(&allocator, source, source_type)
-        .with_options(options)
-        .parse();
-    if let Some(error) = parsed.diagnostics.first() {
-        return Err(error.to_string());
-    }
-    let program = allocator.alloc(parsed.program);
-    let semantic = SemanticBuilder::new()
-        .with_build_nodes(true)
-        .build(program)
-        .semantic;
-    let mut analyzer = Analyzer {
-        semantic: &semantic,
-        source,
-        markup,
-        jsx: semantic.nodes().iter().any(|node| {
-            matches!(
-                node.kind(),
-                AstKind::JSXElement(_) | AstKind::JSXFragment(_)
-            )
-        }),
-        facts: Facts::default(),
-        exports: BTreeMap::new(),
-        reads: BTreeSet::new(),
-        sites: BTreeMap::new(),
-        site: Span::default(),
-        require_sites: BTreeMap::new(),
-        removal: None,
-        exports_escape: false,
-        exported_symbols: BTreeSet::new(),
-        path_strings: Vec::new(),
-        exports_of: BTreeMap::new(),
-        passed_symbols: BTreeSet::new(),
-        comments: program
-            .comments
-            .iter()
-            .map(|comment| comment.span)
-            .collect(),
-    };
-    for node in semantic.nodes().iter() {
-        // A `namespace` (or `declare module`) exports to itself, not to the module.
-        let in_namespace = || {
-            semantic
-                .nodes()
-                .ancestor_kinds(node.id())
-                .any(|kind| matches!(kind, AstKind::TSModuleBlock(_)))
+    grove_core::parse::parse(source, path, |program, semantic| {
+        let mut analyzer = Analyzer {
+            semantic,
+            source,
+            markup,
+            jsx: semantic.nodes().iter().any(|node| {
+                matches!(
+                    node.kind(),
+                    AstKind::JSXElement(_) | AstKind::JSXFragment(_)
+                )
+            }),
+            facts: Facts::default(),
+            exports: BTreeMap::new(),
+            reads: BTreeSet::new(),
+            sites: BTreeMap::new(),
+            site: Span::default(),
+            require_sites: BTreeMap::new(),
+            removal: None,
+            exports_escape: false,
+            exported_symbols: BTreeSet::new(),
+            path_strings: Vec::new(),
+            exports_of: BTreeMap::new(),
+            passed_symbols: BTreeSet::new(),
+            comments: program
+                .comments
+                .iter()
+                .map(|comment| comment.span)
+                .collect(),
         };
-        match node.kind() {
-            AstKind::CallExpression(call) if analyzer.is_global(&call.callee, "require") => {
-                analyzer.require(node.id(), call);
-            }
-            AstKind::CallExpression(call) => {
-                analyzer.call_arguments(call);
-                analyzer.package_call(&call.callee, &call.arguments);
-            }
-            AstKind::NewExpression(new) => analyzer.package_call(&new.callee, &new.arguments),
-            AstKind::TaggedTemplateExpression(tagged) => analyzer.tagged_template(tagged),
-            AstKind::VariableDeclarator(declarator) => analyzer.declarator(declarator),
-            AstKind::AssignmentExpression(assignment) => analyzer.assignment(node.id(), assignment),
-            AstKind::StaticMemberExpression(member) => {
-                analyzer.property(&member.property.name);
-                analyzer.read(node.id(), member)
-            }
-            AstKind::StringLiteral(literal) => {
-                let value = literal.value.display().to_string();
-                if names_a_file(&value) {
-                    analyzer.path_strings.push((value, literal.span.start));
+        for node in semantic.nodes().iter() {
+            // A `namespace` (or `declare module`) exports to itself, not to the module.
+            let in_namespace = || {
+                semantic
+                    .nodes()
+                    .ancestor_kinds(node.id())
+                    .any(|kind| matches!(kind, AstKind::TSModuleBlock(_)))
+            };
+            match node.kind() {
+                AstKind::CallExpression(call) if analyzer.is_global(&call.callee, "require") => {
+                    analyzer.require(node.id(), call);
                 }
-            }
-            AstKind::ComputedMemberExpression(member) => {
-                if let Expression::StringLiteral(name) = &member.expression {
-                    analyzer.property(&name.value.display().to_string());
+                AstKind::CallExpression(call) => {
+                    analyzer.call_arguments(call);
+                    analyzer.package_call(&call.callee, &call.arguments);
                 }
-            }
-            AstKind::ObjectPattern(pattern) => {
-                for property in &pattern.properties {
-                    if let Some(name) = property.key.static_name() {
-                        analyzer.property(&name.display().to_string());
+                AstKind::NewExpression(new) => analyzer.package_call(&new.callee, &new.arguments),
+                AstKind::TaggedTemplateExpression(tagged) => analyzer.tagged_template(tagged),
+                AstKind::VariableDeclarator(declarator) => analyzer.declarator(declarator),
+                AstKind::AssignmentExpression(assignment) => {
+                    analyzer.assignment(node.id(), assignment)
+                }
+                AstKind::StaticMemberExpression(member) => {
+                    analyzer.property(&member.property.name);
+                    analyzer.read(node.id(), member)
+                }
+                AstKind::StringLiteral(literal) => {
+                    let value = literal.value.display().to_string();
+                    if names_a_file(&value) {
+                        analyzer.path_strings.push((value, literal.span.start));
                     }
                 }
+                AstKind::ComputedMemberExpression(member) => {
+                    if let Expression::StringLiteral(name) = &member.expression {
+                        analyzer.property(&name.value.display().to_string());
+                    }
+                }
+                AstKind::ObjectPattern(pattern) => {
+                    for property in &pattern.properties {
+                        if let Some(name) = property.key.static_name() {
+                            analyzer.property(&name.display().to_string());
+                        }
+                    }
+                }
+                AstKind::ImportDeclaration(import) => analyzer.import(import),
+                AstKind::ImportExpression(import) => analyzer.dynamic_import(import),
+                AstKind::TSImportEqualsDeclaration(import) => analyzer.import_equals(import),
+                AstKind::ExportNamedDeclaration(export) if !in_namespace() => {
+                    analyzer.export_named(export)
+                }
+                AstKind::ExportFromDeclaration(export) => analyzer.export_from(export),
+                AstKind::ExportDeclaration(export) if !in_namespace() => {
+                    analyzer.export_declaration(export)
+                }
+                AstKind::ExportDefaultDeclaration(export) => analyzer.export_default(export),
+                AstKind::ExportAllDeclaration(export) => analyzer.export_all(export),
+                AstKind::TSExportAssignment(export) => {
+                    analyzer.site = export.span;
+                    analyzer.removal = Some(Removal::Statement(export.span));
+                    analyzer.module_exports(&export.expression);
+                }
+                _ => {}
             }
-            AstKind::ImportDeclaration(import) => analyzer.import(import),
-            AstKind::ImportExpression(import) => analyzer.dynamic_import(import),
-            AstKind::TSImportEqualsDeclaration(import) => analyzer.import_equals(import),
-            AstKind::ExportNamedDeclaration(export) if !in_namespace() => {
-                analyzer.export_named(export)
-            }
-            AstKind::ExportFromDeclaration(export) => analyzer.export_from(export),
-            AstKind::ExportDeclaration(export) if !in_namespace() => {
-                analyzer.export_declaration(export)
-            }
-            AstKind::ExportDefaultDeclaration(export) => analyzer.export_default(export),
-            AstKind::ExportAllDeclaration(export) => analyzer.export_all(export),
-            AstKind::TSExportAssignment(export) => {
-                analyzer.site = export.span;
-                analyzer.removal = Some(Removal::Statement(export.span));
-                analyzer.module_exports(&export.expression);
-            }
-            _ => {}
         }
-    }
-    analyzer.jsdoc_imports(&program.comments);
-    Ok(analyzer.finish(&program.comments))
+        analyzer.jsdoc_imports(&program.comments);
+        analyzer.finish(&program.comments)
+    })
 }
 
 type Path = Vec<String>;
@@ -1675,7 +1654,7 @@ fn names_a_file(value: &str) -> bool {
         && std::path::Path::new(value)
             .extension()
             .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| crate::project::source_extensions().contains(&extension));
+            .is_some_and(|extension| grove_core::source::EXTENSIONS.contains(&extension));
     relative || in_package
 }
 

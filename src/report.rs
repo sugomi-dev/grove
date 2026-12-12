@@ -314,7 +314,7 @@ pub(crate) fn position(finding: &Finding, project: &Project) -> (String, Option<
             let line = facts(file)
                 .require_lines
                 .iter()
-                .filter(|(specifier, _)| crate::resolve::package_name(specifier) == package)
+                .filter(|(specifier, _)| grove_core::resolve::package_name(specifier) == package)
                 .map(|(_, line)| *line)
                 .min();
             (file.clone(), line)

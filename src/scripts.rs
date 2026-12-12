@@ -19,7 +19,7 @@ pub fn packages(script: &str, bins: &BTreeMap<String, String>) -> BTreeSet<Strin
             if let Some((_, inside)) = word.split_once("node_modules/")
                 && !inside.is_empty()
             {
-                used.insert(crate::resolve::package_name(inside).to_string());
+                used.insert(grove_core::resolve::package_name(inside).to_string());
             }
         }
     }
@@ -478,7 +478,7 @@ fn preloads(words: &[&str], used: &mut BTreeSet<String>) {
         if let Some(value) = value
             && !value.starts_with(['.', '/'])
         {
-            used.insert(crate::resolve::package_name(value).to_string());
+            used.insert(grove_core::resolve::package_name(value).to_string());
         }
     }
 }

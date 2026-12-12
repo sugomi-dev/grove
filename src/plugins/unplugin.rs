@@ -95,7 +95,7 @@ enum Target {
 impl Target {
     fn of(context: &Context, declaration: &str, module: &str) -> Target {
         if !module.starts_with('.') {
-            return Target::Package(crate::resolve::package_name(module).to_string());
+            return Target::Package(grove_core::resolve::package_name(module).to_string());
         }
         let folder = Path::new(declaration).parent().unwrap_or(Path::new(""));
         let path = folder.join(module).to_string_lossy().to_string();

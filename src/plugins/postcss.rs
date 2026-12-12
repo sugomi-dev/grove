@@ -62,7 +62,7 @@ impl Plugin for PostCss {
             .filter_map(|option| config[option].as_str());
         for package in plugins.into_iter().chain(syntaxes) {
             if !package.starts_with(['.', '/']) {
-                let package = crate::resolve::package_name(package).to_string();
+                let package = grove_core::resolve::package_name(package).to_string();
                 contribution.production_packages.insert(package);
             }
         }

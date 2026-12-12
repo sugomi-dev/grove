@@ -1514,7 +1514,7 @@ const FULL: Key = key("", "", "");
 
 /// The packages a name can be, in the order they are tried.
 fn candidates(name: &str, key: &Key) -> Vec<String> {
-    let package = crate::resolve::package_name(name).to_string();
+    let package = grove_core::resolve::package_name(name).to_string();
     if key.prefix.is_empty() {
         return vec![package];
     }

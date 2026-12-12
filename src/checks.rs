@@ -280,13 +280,13 @@ pub fn check_with(
             .requires
             .iter()
             .filter(|require| !require.type_only && !require.guarded)
-            .map(|require| crate::resolve::package_name(&require.specifier))
+            .map(|require| grove_core::resolve::package_name(&require.specifier))
             .chain(
                 file.facts
                     .reexports
                     .iter()
                     .filter(|reexport| !reexport.type_only)
-                    .map(|reexport| crate::resolve::package_name(&reexport.specifier)),
+                    .map(|reexport| grove_core::resolve::package_name(&reexport.specifier)),
             )
             .collect();
         for package in &file.packages {

@@ -9,7 +9,7 @@ type Snapshot = BTreeMap<PathBuf, (u64, Option<SystemTime>)>;
 
 /// The project's files (what `prunr` walks), with their size and last change.
 pub fn snapshot(root: &Path) -> Snapshot {
-    crate::walk::files(root)
+    grove_core::walk::files(root)
         .into_iter()
         .filter_map(|path| {
             let metadata = std::fs::metadata(&path).ok()?;

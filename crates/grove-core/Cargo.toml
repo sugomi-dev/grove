@@ -1,0 +1,22 @@
+[package]
+name = "grove-core"
+version = "0.0.0"
+edition.workspace = true
+description = "What the tools of grove share: the files of a Node.js project, where its imports point and how to edit its sources"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dunce.workspace = true
+ignore.workspace = true
+nodejs-built-in-modules.workspace = true
+oxc_allocator.workspace = true
+oxc_ast.workspace = true
+oxc_parser.workspace = true
+oxc_resolver.workspace = true
+oxc_semantic.workspace = true
+oxc_span.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

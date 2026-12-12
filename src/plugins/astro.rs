@@ -111,7 +111,7 @@ fn starlight(root: &Path, contribution: &mut Contribution) {
         }
         for css in names(&options["customCss"]) {
             if !css.starts_with(['.', '/']) {
-                let package = crate::resolve::package_name(css).to_string();
+                let package = grove_core::resolve::package_name(css).to_string();
                 contribution.production_packages.insert(package);
             }
         }

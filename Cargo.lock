@@ -233,6 +233,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "grove-core"
+version = "0.0.0"
+dependencies = [
+ "dunce",
+ "ignore",
+ "nodejs-built-in-modules",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_parser",
+ "oxc_resolver",
+ "oxc_semantic",
+ "oxc_span",
+ "tempfile",
+]
+
+[[package]]
 name = "halfbrown"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -848,13 +864,13 @@ version = "0.10.0"
 dependencies = [
  "dunce",
  "globset",
+ "grove-core",
  "ignore",
  "lsp-server",
  "nodejs-built-in-modules",
  "oxc_allocator",
  "oxc_ast",
  "oxc_parser",
- "oxc_resolver",
  "oxc_semantic",
  "oxc_span",
  "rayon",

@@ -77,7 +77,7 @@ impl Plugin for Rspress {
                     .production
                     .extend(source_file(context.root, component)),
                 false => {
-                    let package = crate::resolve::package_name(component).to_string();
+                    let package = grove_core::resolve::package_name(component).to_string();
                     contribution.production_packages.insert(package);
                 }
             }

@@ -67,7 +67,7 @@ fn target_contribution(test: bool, target: &Value, contribution: &mut Contributi
         if is_file(polyfill) {
             push(contribution, test, polyfill);
         } else {
-            let package = crate::resolve::package_name(polyfill).to_string();
+            let package = grove_core::resolve::package_name(polyfill).to_string();
             match test {
                 true => contribution.packages.insert(package),
                 false => contribution.production_packages.insert(package),
