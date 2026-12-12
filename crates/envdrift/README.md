@@ -27,6 +27,8 @@ Unresolvable: a name only known at runtime
 
 - **Zero config:** run it at the root of the project. It reads `.env.example`, `.env.sample` or
   `.env.template`, and every source file but `node_modules` and what `.gitignore` leaves out.
+- **Monorepos too:** each file is checked against the closest example above it, so
+  `apps/web/.env.example` documents `apps/web/` and the root one documents the rest.
 - **Reads code, not text:** it parses each file (with [oxc](https://oxc.rs)), so a local
   variable named `process`, a comment or a string is not a read, and an alias is followed.
 - **CommonJS and ESM alike**, TypeScript included.
@@ -63,9 +65,12 @@ What is not a read:
 - **Missing:** read by the code, not documented. Each read is listed.
   `NODE_ENV`, and Vite's `import.meta.env.MODE`, `DEV`, `PROD`, `SSR` and `BASE_URL`, are set by
   the tools, so they need no documentation.
-- **Orphans:** documented, read by nothing. A variable that a file other than code names, like a
-  `docker-compose.yml`, a `Dockerfile` or a CI workflow, is in use and is not an orphan. The
-  other `.env*` files, Markdown and lockfiles do not count.
+- **Orphans:** documented, read by nothing. A variable is in use, and no orphan, when:
+  - the code names it as an object key or a string, as a schema that validates `process.env`
+    as a whole does (`z.object({ PORT: z.coerce.number() }).parse(process.env)`, envalid,
+    t3-env);
+  - a file other than code names it, like a `docker-compose.yml`, a `Dockerfile` or a CI
+    workflow. The other `.env*` files, Markdown and lockfiles do not count.
 - **Unresolvable:** a read whose name is only known at runtime. It is a warning: it does not fail
   the check.
 
@@ -82,7 +87,7 @@ export PORT=3000
 
 ```sh
 npx @sugomi-js/envdrift                    # in the root of the project
-npx @sugomi-js/envdrift --example config/.env.defaults
+npx @sugomi-js/envdrift --example config/.env.defaults   # one file for the whole project
 npx @sugomi-js/envdrift --json             # for scripts
 npx @sugomi-js/envdrift --github           # GitHub Actions annotations
 ```
@@ -114,7 +119,6 @@ Each missing variable is an error on the line that reads it, each orphan a warni
 
 ## What it leaves out, for now
 
-- One example per run: in a monorepo, run it in each package with `working-directory`.
 - The scripts of `.vue`, `.svelte` and `.astro` files are not read yet.
 - `Bun.env` and `Deno.env.get()` are not read yet.
 

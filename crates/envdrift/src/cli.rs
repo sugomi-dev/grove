@@ -1,14 +1,15 @@
 //! `envdrift [--example <file>] [--json | --github]`, `envdrift --help` and `envdrift --version`.
 
 use std::cell::OnceCell;
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 use sugomi_core::source::{EXTENSIONS, is_declaration};
 
-use crate::detect::{Use, uses};
-use crate::drift::drift;
+use crate::detect::{Scan, Use, scan};
+use crate::drift::{Drift, drift};
 use crate::example;
 use crate::report;
 
@@ -111,6 +112,15 @@ pub fn run(
     }
 }
 
+/// An example of the environment, and the folder whose files it documents.
+struct Example {
+    /// Relative to the root, with `/` separators: empty for the root.
+    dir: String,
+    /// The example itself, relative to the root.
+    path: String,
+    text: String,
+}
+
 /// The report of the drift in `root`, and whether there is any: a variable missing or orphan.
 fn check(
     root: &Path,
@@ -118,28 +128,53 @@ fn check(
     color: bool,
     err: &mut impl Write,
 ) -> Result<(String, bool), String> {
-    let (example_name, text) = find_example(root, options.example)?;
-    let documented = example::parse(&text);
     let relative = |path: &Path| {
         path.strip_prefix(root)
             .expect("walked files are under the root")
             .to_string_lossy()
             .replace('\\', "/")
     };
-    let (sources, others): (Vec<PathBuf>, Vec<PathBuf>) = sugomi_core::walk::files(root)
+    let walked = files(root);
+    let examples = match options.example {
+        Some(name) => vec![read_example(root, name)?],
+        None => find_examples(root, &walked, &relative)?,
+    };
+    // Each file is held to the closest example above it; one under none is not checked.
+    let owner = |file: &str| {
+        examples
+            .iter()
+            .enumerate()
+            .filter(|(_, example)| {
+                example.dir.is_empty() || file.starts_with(&format!("{}/", example.dir))
+            })
+            .max_by_key(|(_, example)| example.dir.len())
+            .map(|(index, _)| index)
+    };
+    let (sources, others): (Vec<&PathBuf>, Vec<&PathBuf>) =
+        walked.iter().partition(|path| is_source(path));
+    let owned: Vec<(String, usize, &PathBuf)> = sources
         .into_iter()
-        .partition(|path| is_source(path));
-    let analyzed: Vec<(String, Result<Vec<Use>, String>)> = sources
-        .par_iter()
-        .map(|path| {
-            let source = std::fs::read_to_string(path).unwrap_or_default();
-            (relative(path), uses(&source, path))
+        .filter_map(|path| {
+            let file = relative(path);
+            let index = owner(&file)?;
+            Some((file, index, path))
         })
         .collect();
-    let mut read = Vec::new();
-    for (file, found) in analyzed {
+    let scanned: Vec<(String, usize, Result<Scan, String>)> = owned
+        .into_par_iter()
+        .map(|(file, index, path)| {
+            let source = std::fs::read_to_string(path).unwrap_or_default();
+            (file, index, scan(&source, path))
+        })
+        .collect();
+    let mut named = BTreeSet::new();
+    let mut read: Vec<Vec<(String, Vec<Use>)>> = examples.iter().map(|_| Vec::new()).collect();
+    for (file, index, found) in scanned {
         match found {
-            Ok(found) => read.push((file, found)),
+            Ok(found) => {
+                named.extend(found.named);
+                read[index].push((file, found.uses));
+            }
             Err(message) => {
                 let _ = writeln!(
                     err,
@@ -151,44 +186,110 @@ fn check(
     // The other files are read only when a documented variable is read by no code.
     let texts = OnceCell::new();
     let mentioned = |name: &str| {
-        texts
-            .get_or_init(|| {
-                others
-                    .iter()
-                    .filter(|path| relative(path) != example_name && names_variables(path))
-                    .filter_map(|path| std::fs::read_to_string(path).ok())
-                    .collect::<Vec<String>>()
-            })
-            .iter()
-            .any(|text| mentions(text, name))
+        named.contains(name)
+            || texts
+                .get_or_init(|| {
+                    others
+                        .iter()
+                        .filter(|path| {
+                            let file = relative(path);
+                            !examples.iter().any(|example| example.path == file)
+                                && names_variables(path)
+                        })
+                        .filter_map(|path| std::fs::read_to_string(path).ok())
+                        .collect::<Vec<String>>()
+                })
+                .iter()
+                .any(|text| mentions(text, name))
     };
-    let drift = drift(&documented, &read, &mentioned);
-    let drifted = !drift.missing.is_empty() || !drift.orphans.is_empty();
+    let drifts: Vec<(String, Drift)> = examples
+        .iter()
+        .zip(&read)
+        .map(|(example, read)| {
+            let documented = example::parse(&example.text);
+            (example.path.clone(), drift(&documented, read, &mentioned))
+        })
+        .collect();
+    let drifted = drifts
+        .iter()
+        .any(|(_, drift)| !drift.missing.is_empty() || !drift.orphans.is_empty());
     let text = match options.format {
-        Format::Human => report::human(&drift, &example_name, color),
-        Format::Json => report::json(&drift, &example_name),
-        Format::Github => report::github(&drift, &example_name),
+        Format::Human => report::human(&drifts, color),
+        Format::Json => report::json(&drifts),
+        Format::Github => report::github(&drifts),
     };
     Ok((text, drifted))
 }
 
-/// The example `--example` names, or the first of `EXAMPLES` there is: its name and its text.
-fn find_example(root: &Path, named: Option<&str>) -> Result<(String, String), String> {
-    match named {
-        Some(name) => std::fs::read_to_string(root.join(name))
-            .map(|text| (name.to_string(), text))
-            .map_err(|error| format!("cannot read {name}: {error}")),
-        None => EXAMPLES
-            .iter()
-            .find_map(|name| {
-                let text = std::fs::read_to_string(root.join(name)).ok()?;
-                Some((name.to_string(), text))
+/// Every file under `root`, hidden ones included (a CI workflow can use a variable), but
+/// `node_modules`, `.git` and what the ignore files leave out; sorted.
+fn files(root: &Path) -> Vec<PathBuf> {
+    let walker = ignore::WalkBuilder::new(root)
+        .hidden(false)
+        .require_git(false)
+        .filter_entry(|entry| !matches!(entry.file_name().to_str(), Some("node_modules" | ".git")))
+        .build();
+    let mut found: Vec<PathBuf> = walker
+        .flatten()
+        .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
+        .map(|entry| entry.into_path())
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+/// The example `--example` names, which documents every file.
+fn read_example(root: &Path, name: &str) -> Result<Example, String> {
+    let text = std::fs::read_to_string(root.join(name))
+        .map_err(|error| format!("cannot read {name}: {error}"))?;
+    Ok(Example {
+        dir: String::new(),
+        path: name.to_string(),
+        text,
+    })
+}
+
+/// The examples of the project: in the root and in each folder with files, the first of
+/// `EXAMPLES` there is. They are looked for by name, so one an ignore file leaves out
+/// (`.env*` with no exception) is found too.
+fn find_examples(
+    root: &Path,
+    walked: &[PathBuf],
+    relative: &dyn Fn(&Path) -> String,
+) -> Result<Vec<Example>, String> {
+    let mut dirs = BTreeSet::from([String::new()]);
+    for path in walked {
+        let file = relative(path);
+        let mut dir = file.as_str();
+        while let Some((parent, _)) = dir.rsplit_once('/') {
+            dirs.insert(parent.to_string());
+            dir = parent;
+        }
+    }
+    let examples: Vec<Example> = dirs
+        .into_iter()
+        .filter_map(|dir| {
+            EXAMPLES.iter().find_map(|name| {
+                let path = match dir.as_str() {
+                    "" => name.to_string(),
+                    dir => format!("{dir}/{name}"),
+                };
+                let text = std::fs::read_to_string(root.join(&path)).ok()?;
+                Some(Example {
+                    dir: dir.clone(),
+                    path,
+                    text,
+                })
             })
-            .ok_or_else(|| {
-                "no example of the environment here: looked for .env.example, .env.sample and \
-                 .env.template; name another with --example <file>"
-                    .to_string()
-            }),
+        })
+        .collect();
+    match examples.is_empty() {
+        true => Err(
+            "no example of the environment here: looked for .env.example, \
+                     .env.sample and .env.template; name another with --example <file>"
+                .to_string(),
+        ),
+        false => Ok(examples),
     }
 }
 

@@ -65,15 +65,15 @@ fn github_annotations_point_at_the_reads_and_the_example() {
 fn json_is_the_same_drift_for_machines() {
     let (code, out, _) = run(&fixture("commonjs-api"), &["--json"]);
     let value: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(value["example"], ".env.example");
-    let missing: Vec<&str> = value["missing"]
+    assert_eq!(value["examples"][0]["example"], ".env.example");
+    let missing: Vec<&str> = value["examples"][0]["missing"]
         .as_array()
         .unwrap()
         .iter()
         .map(|variable| variable["name"].as_str().unwrap())
         .collect();
     assert_eq!(missing, ["DB_POOL_SIZE", "SMTP_PASS", "SMTP_USER"]);
-    assert_eq!(value["orphans"][1]["name"], "LEGACY_API_KEY");
+    assert_eq!(value["examples"][0]["orphans"][1]["name"], "LEGACY_API_KEY");
     assert_eq!(code, 1);
 }
 
@@ -100,6 +100,57 @@ fn aliases_shadowing_writes_and_ignored_files_are_handled_and_a_broken_file_is_s
         "{err}"
     );
     assert_eq!(code, 0);
+}
+
+#[test]
+fn a_schema_that_validates_process_env_as_a_whole_uses_the_names_it_lists() {
+    let (code, out, _) = run(&fixture("zod-schema"), &[]);
+    assert_eq!(
+        out,
+        "\
+Orphans in .env.example: documented, read by nothing
+  OLD_FLAG  .env.example:4
+
+1 orphan
+"
+    );
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn each_file_is_held_to_the_closest_example_above_it() {
+    let (code, out, _) = run(&fixture("monorepo"), &[]);
+    assert_eq!(
+        out,
+        "\
+Missing from .env.example: read by the code, not documented
+  API_PORT  apps/api/src/index.js:2:14
+
+Missing from apps/web/.env.example: read by the code, not documented
+  VITE_TITLE   apps/web/src/main.ts:1:38
+
+Orphans in apps/web/.env.example: documented, read by nothing
+  VITE_UNUSED  apps/web/.env.example:2
+
+2 missing, 1 orphan
+"
+    );
+    assert_eq!(code, 1);
+    let (_, out, _) = run(&fixture("monorepo"), &["--json"]);
+    let value: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(value["examples"][1]["example"], "apps/web/.env.example");
+    assert_eq!(value["examples"][1]["orphans"][0]["name"], "VITE_UNUSED");
+}
+
+#[test]
+fn example_holds_every_file_to_one_example() {
+    let (code, out, _) = run(&fixture("monorepo"), &["--example", ".env.example"]);
+    assert!(
+        out.contains("  VITE_API_URL  apps/web/src/main.ts:1:7\n"),
+        "{out}"
+    );
+    assert!(!out.contains("apps/web/.env.example"), "{out}");
+    assert_eq!(code, 1);
 }
 
 #[test]

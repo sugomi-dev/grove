@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 sugomi-core.workspace = true
+ignore.workspace = true
 oxc_ast.workspace = true
 oxc_semantic.workspace = true
 oxc_span.workspace = true

@@ -42,21 +42,42 @@ pub struct Use {
     pub column: u32,
 }
 
-/// The variables `source` reads, in the order they appear, parsed as its path's extension says.
-/// Fails with the parser's first diagnostic.
-pub fn uses(source: &str, path: &Path) -> Result<Vec<Use>, String> {
+/// What a source says about the environment.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Scan {
+    /// The variables it reads, in the order they appear.
+    pub uses: Vec<Use>,
+    /// The names in capitals it writes as an object key or a string: a schema that validates
+    /// `process.env` as a whole (`z.object({ PORT: ... }).parse(process.env)`) names the
+    /// variables it reads that way.
+    pub named: BTreeSet<String>,
+}
+
+/// What `source` says about the environment, parsed as its path's extension says. Fails with
+/// the parser's first diagnostic.
+pub fn scan(source: &str, path: &Path) -> Result<Scan, String> {
     sugomi_core::parse::parse(source, path, |_, semantic| {
         let mut detector = Detector {
             semantic,
             source,
             process: BTreeSet::new(),
             env: BTreeMap::new(),
-            uses: Vec::new(),
+            scan: Scan::default(),
         };
         detector.aliases();
         detector.reads();
-        detector.uses
+        detector.scan
     })
+}
+
+/// A name written the way environment variables are: capitals, digits and `_`, from two
+/// characters on.
+fn is_constant_case(name: &str) -> bool {
+    name.len() > 1
+        && name.starts_with(|c: char| c.is_ascii_uppercase())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 /// The modules `process` can be imported or required from.
@@ -69,7 +90,7 @@ struct Detector<'s, 'a> {
     process: BTreeSet<SymbolId>,
     /// Bindings that hold an `env` object, and which one.
     env: BTreeMap<SymbolId, Origin>,
-    uses: Vec<Use>,
+    scan: Scan,
 }
 
 impl<'a> Detector<'_, 'a> {
@@ -186,6 +207,14 @@ impl<'a> Detector<'_, 'a> {
                         }
                     }
                 }
+                AstKind::ObjectProperty(property) => {
+                    if let Some(name) = property.key.static_name() {
+                        self.named(&name.display().to_string());
+                    }
+                }
+                AstKind::StringLiteral(literal) => {
+                    self.named(&literal.value.display().to_string());
+                }
                 AstKind::BinaryExpression(binary) if binary.operator == BinaryOperator::In => {
                     if let Expression::StringLiteral(name) = &binary.left
                         && let Some(origin) = self.env_of(&binary.right)
@@ -276,10 +305,16 @@ impl<'a> Detector<'_, 'a> {
         span.source_text(self.source).to_string()
     }
 
+    fn named(&mut self, name: &str) {
+        if is_constant_case(name) {
+            self.scan.named.insert(name.to_string());
+        }
+    }
+
     fn found(&mut self, name: Name, origin: Origin, span: Span) {
         let before = &self.source[..span.start as usize];
         let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
-        self.uses.push(Use {
+        self.scan.uses.push(Use {
             name,
             origin,
             line: before.matches('\n').count() as u32 + 1,
@@ -304,8 +339,9 @@ mod tests {
     /// Each use as `NAME@line:column`, `?source@line:column` when it cannot be resolved, and with
     /// a `meta:` prefix when it is read from `import.meta.env`.
     fn found_in(path: &str, source: &str) -> Vec<String> {
-        uses(source, Path::new(path))
+        scan(source, Path::new(path))
             .unwrap()
+            .uses
             .into_iter()
             .map(|found| {
                 let origin = match found.origin {
@@ -430,12 +466,25 @@ mod tests {
     }
 
     #[test]
+    fn names_in_capitals_the_code_writes_as_keys_or_strings_are_collected() {
+        let source = "const schema = z.object({ PUBLIC_URL: z.url(), 'API_KEY': z.string(), \
+                      port: z.number(), [KEY]: 1, A: 1 });\n\
+                      const list = ['REGION', 'lower', 'Mixed_Case', `TEMPLATE`];\n\
+                      export const env = schema.parse(process.env);";
+        let named = scan(source, Path::new("env.mjs")).unwrap().named;
+        assert_eq!(
+            named.into_iter().collect::<Vec<_>>(),
+            ["API_KEY", "PUBLIC_URL", "REGION"]
+        );
+    }
+
+    #[test]
     fn columns_count_characters_not_bytes() {
         assert_eq!(found("const ação = process.env.X;"), ["X@1:14"]);
     }
 
     #[test]
     fn a_source_that_does_not_parse_is_an_error() {
-        assert!(uses("const = ;", Path::new("index.js")).is_err());
+        assert!(scan("const = ;", Path::new("index.js")).is_err());
     }
 }
