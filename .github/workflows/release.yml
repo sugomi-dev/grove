@@ -250,18 +250,20 @@ jobs:
           if [ -n "$OVSX_PAT" ]; then npx ovsx publish prunr.vsix; fi
 
   smoke:
-    name: npm install works (${{ matrix.tool }}, ${{ matrix.os }})
+    name: npm install works (${{ matrix.package }}, ${{ matrix.os }})
     needs: [release-please, npm]
     if: ${{ !cancelled() && needs.release-please.outputs.any == 'true' && needs.npm.result == 'success' }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        tool: [prunr, envdrift]
+        package: ["@prunr/prunr", "@sugomi-js/prunr", "@sugomi-js/envdrift"]
         include:
-          - tool: prunr
-            package: "@prunr/prunr"
-          - tool: envdrift
-            package: "@sugomi-js/envdrift"
+          - package: "@prunr/prunr"
+            tool: prunr
+          - package: "@sugomi-js/prunr"
+            tool: prunr
+          - package: "@sugomi-js/envdrift"
+            tool: envdrift
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/setup-node@v7

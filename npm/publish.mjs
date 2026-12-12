@@ -10,14 +10,24 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-// Each tool: the name of the package of a platform, and the files copied next to its launcher.
+// Each tool: the names it is published under (its package and the package of a platform), and
+// the files copied next to its launcher. prunr is published under @prunr, its first scope, and
+// under @sugomi-js, until @prunr is retired.
 const tools = {
   prunr: {
-    platformPackage: (platform) => `@prunr/${platform}`,
+    names: [
+      { main: "@prunr/prunr", platformPackage: (platform) => `@prunr/${platform}` },
+      { main: "@sugomi-js/prunr", platformPackage: (platform) => `@sugomi-js/prunr-${platform}` },
+    ],
     files: ["README.md", "LICENSE", "crates/prunr/schema.json"],
   },
   envdrift: {
-    platformPackage: (platform) => `@sugomi-js/envdrift-${platform}`,
+    names: [
+      {
+        main: "@sugomi-js/envdrift",
+        platformPackage: (platform) => `@sugomi-js/envdrift-${platform}`,
+      },
+    ],
     files: ["crates/envdrift/README.md", "LICENSE"],
   },
 };
@@ -28,7 +38,7 @@ if (!tools[tool] || !version || !artifacts) {
     `usage: node npm/publish.mjs <${Object.keys(tools).join(" | ")}> <version> <artifacts dir>`,
   );
 }
-const { platformPackage, files } = tools[tool];
+const { names, files } = tools[tool];
 
 const root = path.resolve(import.meta.dirname, "..");
 const main = JSON.parse(fs.readFileSync(path.join(root, `npm/${tool}/package.json`), "utf8"));
@@ -73,32 +83,37 @@ const common = {
   homepage: main.homepage,
 };
 
-for (const [platform, { os: system, cpu }] of Object.entries(platforms)) {
-  const name = platformPackage(platform);
-  const executable = system === "win32" ? `${tool}.exe` : tool;
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), `${tool}-`));
-  fs.copyFileSync(path.join(artifacts, `${tool}-${platform}`, executable), path.join(directory, executable));
-  fs.chmodSync(path.join(directory, executable), 0o755);
-  const manifest = {
-    name,
-    ...common,
-    description: `The ${tool} binary for ${platform}`,
-    os: [system],
-    cpu: [cpu],
-    files: [executable],
-  };
-  fs.writeFileSync(path.join(directory, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  publish(directory, name);
-}
+for (const { main: mainName, platformPackage } of names) {
+  for (const [platform, { os: system, cpu }] of Object.entries(platforms)) {
+    const name = platformPackage(platform);
+    const executable = system === "win32" ? `${tool}.exe` : tool;
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), `${tool}-`));
+    fs.copyFileSync(
+      path.join(artifacts, `${tool}-${platform}`, executable),
+      path.join(directory, executable),
+    );
+    fs.chmodSync(path.join(directory, executable), 0o755);
+    const manifest = {
+      name,
+      ...common,
+      description: `The ${tool} binary for ${platform}`,
+      os: [system],
+      cpu: [cpu],
+      files: [executable],
+    };
+    fs.writeFileSync(path.join(directory, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    publish(directory, name);
+  }
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), `${tool}-`));
-fs.cpSync(path.join(root, `npm/${tool}`), directory, { recursive: true });
-for (const file of files) {
-  fs.copyFileSync(path.join(root, file), path.join(directory, path.basename(file)));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), `${tool}-`));
+  fs.cpSync(path.join(root, `npm/${tool}`), directory, { recursive: true });
+  for (const file of files) {
+    fs.copyFileSync(path.join(root, file), path.join(directory, path.basename(file)));
+  }
+  const optionalDependencies = Object.fromEntries(
+    Object.keys(platforms).map((platform) => [platformPackage(platform), version]),
+  );
+  const manifest = { ...main, name: mainName, version, optionalDependencies };
+  fs.writeFileSync(path.join(directory, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  publish(directory, mainName);
 }
-const manifest = { ...main, version };
-for (const dependency of Object.keys(manifest.optionalDependencies)) {
-  manifest.optionalDependencies[dependency] = version;
-}
-fs.writeFileSync(path.join(directory, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-publish(directory, main.name);
