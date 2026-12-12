@@ -9,6 +9,18 @@ escrito em Rust. O escopo do MVP e os critérios de aceite estão em [`docs/mvp/
 que vem depois em [`docs/roadmap/`](docs/roadmap/); leia o ponto relevante antes de implementar
 qualquer coisa.
 
+## O repositório: grove
+
+Este repositório é o `grove`, o monorepo das ferramentas da sugomi para projetos Node.js. É um
+workspace Cargo: o prunr é o pacote da raiz, e os outros crates ficam em `crates/`.
+
+- `crates/grove-core` é o que as ferramentas compartilham: quais arquivos são fontes, o parse
+  com oxc, a resolução de `require()` e `import`, e a edição de fontes. **Nada nele conhece uma
+  ferramenta**: um conceito do prunr (exports sem uso, ignores, plugins) fica no prunr.
+- Algo vai para o núcleo quando uma segunda ferramenta precisa dele, movido junto com os seus
+  testes, e não antes.
+- As regras deste arquivo (TDD, 100% de cobertura, commits) valem para todos os crates.
+
 ## TDD é obrigatório
 
 Nenhum comportamento entra no prunr sem um teste que falhou antes. Um detector de código morto
@@ -29,8 +41,9 @@ com falso positivo leva alguém a apagar código vivo, então isso não é negoc
 
 **A cobertura exigida é de 100% de linhas e de funções, sem exceções.**
 
-- Medida com `cargo llvm-cov`. O CI roda
-  `cargo llvm-cov --fail-under-lines 100 --fail-under-functions 100` e falha abaixo disso.
+- Medida com `cargo llvm-cov`, em todos os crates do workspace. O CI roda
+  `cargo llvm-cov --workspace --fail-under-lines 100 --fail-under-functions 100` e falha abaixo
+  disso. Sem `--workspace`, só o prunr é medido e o `grove-core` fica de fora.
 - Rode o mesmo comando localmente antes de abrir um PR.
 - É proibido excluir código da medição para bater a meta (atributos de exclusão, filtros de
   arquivo no `llvm-cov`, `#[cfg(not(coverage))]` etc.).
@@ -83,5 +96,6 @@ pacotes.
   texto que chega na `main`, e o "Update branch" do GitHub adiciona commits de merge à branch. Os
   commits do PR seguem a regra mesmo assim (o histórico de TDD depende deles); valide-os antes de
   abrir o PR com `committed main..HEAD` (instalado pelo `mise install`).
-- Antes de cada commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
-  `cargo test` e a cobertura de 100%.
+- Antes de cada commit: `cargo fmt --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` e a cobertura
+  de 100%.

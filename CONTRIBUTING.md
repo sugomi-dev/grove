@@ -8,19 +8,21 @@ cobertura, plugins, commits) estão em [`CLAUDE.md`](CLAUDE.md), e o que vem dep
 
 ```sh
 mise install                    # Rust, cargo-llvm-cov e committed nas versões do projeto
-cargo test
-cargo clippy --all-targets -- -D warnings
-cargo llvm-cov --fail-under-lines 100 --fail-under-functions 100
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo llvm-cov --workspace --fail-under-lines 100 --fail-under-functions 100
 ```
 
 ## Estrutura
 
 - `src/`: `config` (prunr.json), `facts` (o que um arquivo exige, importa e exporta),
-  `resolve` (para onde aponta um `require` ou `import`), `scripts` (o que os `scripts` do
-  `package.json` rodam), `workspaces` (os pacotes de um monorepo), `plugins` (o que cada
+  `scripts` (o que os `scripts` do `package.json` rodam), `workspaces` (os pacotes de um monorepo), `plugins` (o que cada
   ferramenta, como Jest e Next.js, carrega por convenção ou configuração), `project` (o grafo),
   `checks`, `fix`, `report` e `cli`.
 - `tests/fixtures/<caso>/`: um mini projeto por comportamento, rodado por `tests/check.rs`.
+- `crates/grove-core/`: o núcleo que as ferramentas do grove compartilham: `source` (quais
+  arquivos são fontes), `walk` (os arquivos do projeto), `parse` (o parse com oxc), `resolve` (para
+  onde aponta um `require` ou `import`) e `edit` (edições no texto de um fonte).
 - `npm/`: o pacote `@prunr/prunr`, o launcher que executa o binário da plataforma e o script que
   publica tudo.
 - `assets/brand/`: o logo, gerado por `generate.py`.

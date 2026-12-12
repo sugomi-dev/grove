@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets -- -D warnings
 
   vscode:
     name: VS Code extension
@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test
+      - run: cargo test --workspace
 
   coverage:
     name: Coverage (100%)
@@ -50,4 +50,4 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov@0.9.2
-      - run: cargo llvm-cov --fail-under-lines 100 --fail-under-functions 100
+      - run: cargo llvm-cov --workspace --fail-under-lines 100 --fail-under-functions 100
