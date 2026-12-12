@@ -24,6 +24,8 @@ cargo llvm-cov --workspace --fail-under-lines 100 --fail-under-functions 100
 - `crates/sugomi-core/`: o núcleo que as ferramentas do sugomi-js compartilham: `source` (quais
   arquivos são fontes), `walk` (os arquivos do projeto), `parse` (o parse com oxc), `resolve` (para
   onde aponta um `require` ou `import`) e `edit` (edições no texto de um fonte).
+- `crates/envdrift/`: o envdrift, com as fixtures dele em `tests/fixtures/`; a Action fica em
+  `envdrift/action.yml` (`uses: sugomi-dev/sugomi-js/envdrift@v0`).
 - `npm/`: o pacote `@prunr/prunr`, o launcher que executa o binário da plataforma e o script que
   publica tudo.
 - `assets/brand/`: o logo, gerado por `generate.py`.

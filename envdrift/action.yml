@@ -1,0 +1,41 @@
+name: envdrift
+description: Finds the environment variables the code reads that .env.example does not document, and the orphans
+author: sugomi-dev
+branding:
+  icon: list
+  color: green
+
+inputs:
+  version:
+    description: The version of @sugomi-js/envdrift to run.
+    default: latest
+  working-directory:
+    description: The root of the project, the folder with .env.example.
+    default: .
+  example:
+    description: The file that documents the variables, relative to working-directory (default .env.example, .env.sample or .env.template).
+    default: ""
+
+outputs:
+  exit-code:
+    description: The exit code of envdrift (0 no drift, 1 drift, 2 error).
+    value: ${{ steps.check.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ENVDRIFT_VERSION: ${{ inputs.version }}
+        ENVDRIFT_EXAMPLE: ${{ inputs.example }}
+      run: |
+        args=(--github)
+        if [ -n "$ENVDRIFT_EXAMPLE" ]; then args+=(--example "$ENVDRIFT_EXAMPLE"); fi
+        set +e
+        npx --yes "@sugomi-js/envdrift@$ENVDRIFT_VERSION" "${args[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"
