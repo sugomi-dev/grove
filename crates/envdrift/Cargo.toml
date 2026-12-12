@@ -1,0 +1,20 @@
+[package]
+name = "envdrift"
+version = "0.0.0"
+edition.workspace = true
+description = "Finds the drift between the environment variables a Node.js project uses and its .env.example"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+sugomi-core.workspace = true
+oxc_ast.workspace = true
+oxc_semantic.workspace = true
+oxc_span.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
