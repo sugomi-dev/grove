@@ -1,7 +1,12 @@
 //! The module graph of a project: each source, and the sources and packages it imports.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use rayon::prelude::*;
+
+use crate::resolve::{Resolver, Target, canonical};
+use crate::source::{EXTENSIONS, is_declaration};
 
 /// What one source imports.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -27,9 +32,70 @@ impl Graph {
     /// The graph of the sources under `root`: every JavaScript and TypeScript file but the
     /// declaration files, `node_modules` and what the ignore files leave out. An import of a
     /// file that is no source under `root` (JSON, a file above it) and of a builtin is left out.
-    pub fn load(_root: &Path) -> Self {
-        Self::default()
+    pub fn load(root: &Path) -> Self {
+        let root = canonical(root);
+        let sources: BTreeMap<PathBuf, String> = crate::walk::files(&root)
+            .into_iter()
+            .filter(|path| is_source(path))
+            .map(|path| {
+                let path = canonical(&path);
+                let name = path
+                    .strip_prefix(&root)
+                    .expect("walked files are under the root")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                (path, name)
+            })
+            .collect();
+        let resolver = Resolver::default();
+        let read: Vec<(String, Result<Module, String>)> = sources
+            .par_iter()
+            .map(|(path, name)| {
+                let source = std::fs::read_to_string(path).unwrap_or_default();
+                let imports = crate::parse::parse(&source, path, |_, semantic| {
+                    crate::imports::imports(semantic)
+                });
+                let module = imports.map(|imports| {
+                    let mut module = Module::default();
+                    for import in imports {
+                        match resolver.resolve(path, &import.specifier) {
+                            Target::File(file) => {
+                                if let Some(target) = sources.get(&file) {
+                                    let type_only = module
+                                        .imports
+                                        .entry(target.clone())
+                                        .or_insert(import.type_only);
+                                    *type_only &= import.type_only;
+                                }
+                            }
+                            Target::Package(package) => {
+                                module.packages.insert(package);
+                            }
+                            Target::Builtin => {}
+                            Target::Unresolved => module.unresolved.push(import.specifier),
+                        }
+                    }
+                    module
+                });
+                (name.clone(), module)
+            })
+            .collect();
+        let mut graph = Self::default();
+        for (name, module) in read {
+            let module = module.unwrap_or_else(|error| {
+                graph.broken.push((name.clone(), error));
+                Module::default()
+            });
+            graph.modules.insert(name, module);
+        }
+        graph
     }
+}
+
+/// A JavaScript or TypeScript source, not a declaration file.
+fn is_source(path: &Path) -> bool {
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    EXTENSIONS.contains(&extension) && !is_declaration(path)
 }
 
 #[cfg(test)]
@@ -54,7 +120,10 @@ mod tests {
                 "const db = require('./db');\nconst fs = require('node:fs');\n\
                  require('express/lib/router');\nrequire('./config.json');\nrequire('./missing');",
             ),
-            ("src/db.ts", "import type { Row } from './types';\nimport pg from 'pg';"),
+            (
+                "src/db.ts",
+                "import type { Row } from './types';\nimport pg from 'pg';",
+            ),
             ("src/types.ts", "export type Row = {};"),
             ("src/env.d.ts", "declare const a: number;"),
             ("src/config.json", "{}"),
@@ -64,11 +133,17 @@ mod tests {
         let names: Vec<&str> = graph.modules.keys().map(String::as_str).collect();
         assert_eq!(names, ["src/db.ts", "src/index.js", "src/types.ts"]);
         let index = &graph.modules["src/index.js"];
-        assert_eq!(index.imports, BTreeMap::from([("src/db.ts".to_string(), false)]));
+        assert_eq!(
+            index.imports,
+            BTreeMap::from([("src/db.ts".to_string(), false)])
+        );
         assert_eq!(index.packages, BTreeSet::from(["express".to_string()]));
         assert_eq!(index.unresolved, ["./missing"]);
         let db = &graph.modules["src/db.ts"];
-        assert_eq!(db.imports, BTreeMap::from([("src/types.ts".to_string(), true)]));
+        assert_eq!(
+            db.imports,
+            BTreeMap::from([("src/types.ts".to_string(), true)])
+        );
         assert_eq!(db.packages, BTreeSet::from(["pg".to_string()]));
         assert!(graph.broken.is_empty());
     }
@@ -76,7 +151,10 @@ mod tests {
     #[test]
     fn a_source_imported_for_types_and_values_is_a_value_import() {
         let dir = project(&[
-            ("a.ts", "import type { B } from './b';\nimport { b } from './b';"),
+            (
+                "a.ts",
+                "import type { B } from './b';\nimport { b } from './b';",
+            ),
             ("b.ts", "export type B = 1; export const b = 1;"),
         ]);
         let graph = Graph::load(dir.path());

@@ -1186,6 +1186,7 @@ dependencies = [
  "oxc_resolver",
  "oxc_semantic",
  "oxc_span",
+ "rayon",
  "tempfile",
 ]
 
