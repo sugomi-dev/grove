@@ -4,8 +4,74 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The groups of nodes that reach each other through `edges`, sorted: every edge between two
 /// nodes of a group is part of a cycle. A node alone is a group only when it points to itself.
-pub fn cyclic<N: Ord + Clone>(_edges: &BTreeMap<N, BTreeSet<N>>) -> Vec<BTreeSet<N>> {
-    Vec::new()
+pub fn cyclic<N: Ord + Clone>(edges: &BTreeMap<N, BTreeSet<N>>) -> Vec<BTreeSet<N>> {
+    // Tarjan's algorithm, with its own stack instead of recursion: a long chain of imports
+    // would overflow the thread's.
+    let nodes: Vec<&N> = edges.keys().collect();
+    let position: BTreeMap<&N, usize> = nodes.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+    let next: Vec<Vec<usize>> = nodes
+        .iter()
+        .map(|node| {
+            edges[*node]
+                .iter()
+                .filter_map(|to| position.get(to).copied())
+                .collect()
+        })
+        .collect();
+    let mut index = vec![usize::MAX; nodes.len()];
+    let mut low = vec![0; nodes.len()];
+    let mut on_stack = vec![false; nodes.len()];
+    let mut stack = Vec::new();
+    let mut counter = 0;
+    let mut groups = Vec::new();
+    for start in 0..nodes.len() {
+        if index[start] != usize::MAX {
+            continue;
+        }
+        // Each frame is a node and how many of its edges were followed.
+        let mut frames = vec![(start, 0)];
+        index[start] = counter;
+        low[start] = counter;
+        counter += 1;
+        stack.push(start);
+        on_stack[start] = true;
+        while let Some(&mut (node, ref mut followed)) = frames.last_mut() {
+            if let Some(&to) = next[node].get(*followed) {
+                *followed += 1;
+                if index[to] == usize::MAX {
+                    index[to] = counter;
+                    low[to] = counter;
+                    counter += 1;
+                    stack.push(to);
+                    on_stack[to] = true;
+                    frames.push((to, 0));
+                } else if on_stack[to] {
+                    low[node] = low[node].min(index[to]);
+                }
+                continue;
+            }
+            frames.pop();
+            if let Some(&(parent, _)) = frames.last() {
+                low[parent] = low[parent].min(low[node]);
+            }
+            if low[node] == index[node] {
+                let mut group = BTreeSet::new();
+                loop {
+                    let member = stack.pop().expect("the node is on the stack");
+                    on_stack[member] = false;
+                    group.insert(nodes[member].clone());
+                    if member == node {
+                        break;
+                    }
+                }
+                if group.len() > 1 || next[node].contains(&node) {
+                    groups.push(group);
+                }
+            }
+        }
+    }
+    groups.sort();
+    groups
 }
 
 #[cfg(test)]
@@ -36,7 +102,16 @@ mod tests {
     #[test]
     fn each_cycle_is_a_group_and_a_node_on_two_cycles_joins_them() {
         assert_eq!(
-            groups(&[(1, 2), (2, 1), (2, 3), (4, 5), (5, 6), (6, 4), (6, 7), (7, 6)]),
+            groups(&[
+                (1, 2),
+                (2, 1),
+                (2, 3),
+                (4, 5),
+                (5, 6),
+                (6, 4),
+                (6, 7),
+                (7, 6)
+            ]),
             [vec![1, 2], vec![4, 5, 6, 7]]
         );
     }
