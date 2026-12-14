@@ -286,7 +286,7 @@ mod tests {
     fn draw(graph: &Graph, words: &str) -> Result<String, String> {
         diagram(
             graph,
-            &Options::from_words(words.split_whitespace()).unwrap(),
+            &Options::from_args(words.split_whitespace()).unwrap(),
         )
     }
 
@@ -322,7 +322,7 @@ flowchart LR
     #[test]
     fn a_depth_draws_folders_and_a_folder_with_a_cycle_inside_is_red() {
         assert_eq!(
-            draw(&app(), "depth=1"),
+            draw(&app(), "--depth 1"),
             Ok("\
 flowchart LR
   n0[\"api/\"]
@@ -348,7 +348,7 @@ flowchart LR
             ("a/v.ts", &["c/w.ts"]),
         ]);
         assert_eq!(
-            draw(&graph, "depth=1"),
+            draw(&graph, "--depth 1"),
             Ok("\
 flowchart LR
   n0[\"a/\"]
@@ -390,13 +390,13 @@ flowchart LR
 "
             .to_string())
         );
-        let files = draw(&graph(&modules), "files").unwrap();
+        let files = draw(&graph(&modules), "--files").unwrap();
         assert_eq!(files.matches("[\"f").count(), 33, "{files}");
     }
 
     #[test]
     fn packages_and_tests_when_asked() {
-        let drawn = draw(&app(), "depth=1 packages tests").unwrap();
+        let drawn = draw(&app(), "--depth 1 --packages --tests").unwrap();
         assert!(drawn.contains("  n3[\"test/\"]\n"), "{drawn}");
         assert!(
             drawn.contains("  p0{{\"express\"}}\n  p1{{\"pg\"}}\n  p2{{\"zod\"}}\n"),
@@ -410,13 +410,13 @@ flowchart LR
 
     #[test]
     fn a_folder_include_and_exclude_choose_the_files() {
-        let drawn = draw(&app(), "include=lib/** exclude=**/log.js").unwrap();
+        let drawn = draw(&app(), "--include lib/** --exclude **/log.js").unwrap();
         assert_eq!(
             drawn,
             "flowchart LR\n  subgraph s0[\"lib\"]\n    n0[\"db.js\"]\n  end\n"
         );
         assert_eq!(
-            draw(&app(), "include=docs/**"),
+            draw(&app(), "--include docs/**"),
             Err("no module to draw".to_string())
         );
     }

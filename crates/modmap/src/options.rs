@@ -1,5 +1,5 @@
-//! What one diagram shows: written in its marker (`<!-- modmap:start src depth=2 -->`) or as
-//! flags (`--depth 2`).
+//! What one diagram shows, written as flags: in its marker (`<!-- modmap:start src --depth 2 -->`)
+//! or on the command line.
 
 /// What one diagram shows.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -22,36 +22,45 @@ pub struct Options {
 }
 
 impl Options {
-    /// The options a marker writes as words: a path, `depth=N`, `include=<glob>`,
-    /// `exclude=<glob>`, `files`, `packages` and `tests`. Fails with what is wrong.
-    pub fn from_words<'a>(words: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
+    /// The options written as flags, in a marker or on the command line: a folder, `--depth
+    /// <n>`, `--include <glob>`, `--exclude <glob>`, `--files`, `--packages` and `--tests`.
+    /// Fails with what is wrong.
+    pub fn from_args<'a>(args: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
         let mut options = Self::default();
-        for word in words {
-            match word.split_once('=') {
-                Some(("depth", value)) => {
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
+            let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
+            match arg {
+                "--depth" => {
+                    let value = value()?;
                     let depth = value.parse().ok().filter(|depth| *depth > 0);
-                    options.depth =
-                        Some(depth.ok_or_else(|| {
-                            format!("depth must be a whole number from 1: {word}")
-                        })?);
+                    options.depth = Some(depth.ok_or_else(|| {
+                        format!("--depth must be a whole number from 1: {value}")
+                    })?);
                 }
-                Some((key @ ("include" | "exclude"), glob)) => {
+                "--include" | "--exclude" => {
+                    let glob = value()?;
                     globset::Glob::new(glob)
-                        .map_err(|error| format!("{word} is no glob: {}", error.kind()))?;
-                    match key {
-                        "include" => options.include.push(glob.to_string()),
+                        .map_err(|error| format!("{arg} {glob} is no glob: {}", error.kind()))?;
+                    match arg {
+                        "--include" => options.include.push(glob.to_string()),
                         _ => options.exclude.push(glob.to_string()),
                     }
                 }
-                None if word == "files" => options.files = true,
-                None if word == "packages" => options.packages = true,
-                None if word == "tests" => options.tests = true,
-                None if options.path.is_empty() => options.path = word.to_string(),
-                None => return Err(format!("two folders to draw: {} and {word}", options.path)),
-                Some(_) => {
+                "--files" => options.files = true,
+                "--packages" => options.packages = true,
+                "--tests" => options.tests = true,
+                flag if flag.starts_with("--") => {
                     return Err(format!(
-                        "unknown option {word}: modmap knows depth, include, exclude, files, \
-                         packages and tests"
+                        "unknown option {flag}: modmap knows --depth, --include, --exclude, \
+                         --files, --packages and --tests"
+                    ));
+                }
+                folder if options.path.is_empty() => options.path = folder.to_string(),
+                folder => {
+                    return Err(format!(
+                        "two folders to draw: {} and {folder}",
+                        options.path
                     ));
                 }
             }
@@ -64,20 +73,21 @@ impl Options {
 mod tests {
     use super::*;
 
-    fn words(text: &str) -> Result<Options, String> {
-        Options::from_words(text.split_whitespace())
+    fn args(text: &str) -> Result<Options, String> {
+        Options::from_args(text.split_whitespace())
     }
 
     #[test]
-    fn no_words_draw_the_folder_of_the_diagram() {
-        assert_eq!(words(""), Ok(Options::default()));
+    fn no_flags_draw_the_folder_of_the_diagram() {
+        assert_eq!(args(""), Ok(Options::default()));
     }
 
     #[test]
-    fn every_option_as_words() {
+    fn every_option_as_flags() {
         assert_eq!(
-            words(
-                "src/api depth=2 include=**/*.ts include=*.js exclude=gen/** files packages tests"
+            args(
+                "src/api --depth 2 --include **/*.ts --include *.js --exclude gen/** --files \
+                 --packages --tests"
             ),
             Ok(Options {
                 path: "src/api".into(),
@@ -92,30 +102,37 @@ mod tests {
     }
 
     #[test]
-    fn a_wrong_word_says_what_is_wrong() {
+    fn a_folder_can_have_the_name_of_an_option() {
+        assert_eq!(args("packages").unwrap().path, "packages");
+        assert!(!args("tests").unwrap().tests);
+    }
+
+    #[test]
+    fn a_wrong_flag_says_what_is_wrong() {
         assert_eq!(
-            words("depth=0"),
-            Err("depth must be a whole number from 1: depth=0".into())
+            args("--depth 0"),
+            Err("--depth must be a whole number from 1: 0".into())
         );
         assert_eq!(
-            words("depth=a"),
-            Err("depth must be a whole number from 1: depth=a".into())
+            args("--depth a"),
+            Err("--depth must be a whole number from 1: a".into())
         );
+        assert_eq!(args("--include"), Err("--include needs a value".into()));
         assert_eq!(
-            words("colors=red"),
+            args("--colors"),
             Err(
-                "unknown option colors=red: modmap knows depth, include, exclude, files, \
-                 packages and tests"
+                "unknown option --colors: modmap knows --depth, --include, --exclude, \
+                 --files, --packages and --tests"
                     .into()
             )
         );
         assert_eq!(
-            words("src lib"),
+            args("src lib"),
             Err("two folders to draw: src and lib".into())
         );
         assert_eq!(
-            words("include=["),
-            Err("include=[ is no glob: unclosed character class; missing ']'".into())
+            args("--include ["),
+            Err("--include [ is no glob: unclosed character class; missing ']'".into())
         );
     }
 }

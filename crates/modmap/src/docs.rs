@@ -37,7 +37,7 @@ pub fn redraw(
                     "line {number}: {START} inside the diagram of line {start}"
                 ));
             }
-            let options = Options::from_words(words.split_whitespace())
+            let options = Options::from_args(words.split_whitespace())
                 .map_err(|error| format!("line {number}: {error}"))?;
             out += line;
             open = Some((number, options, String::new()));
@@ -97,12 +97,12 @@ mod tests {
     #[test]
     fn each_diagram_is_drawn_between_its_markers() {
         let text = "# App\n\n<!-- modmap:start -->\n<!-- modmap:end -->\n\nText.\n\n\
-                    <!-- modmap:start src depth=1 -->\nold\n<!-- modmap:end -->\n";
+                    <!-- modmap:start src --depth 1 -->\nold\n<!-- modmap:end -->\n";
         let (drawn, blocks) = redraw(text, draw).unwrap();
         assert_eq!(
             drawn,
             "# App\n\n<!-- modmap:start -->\n```mermaid\nflowchart LR\n  n0[\"\"]\n```\n\
-             <!-- modmap:end -->\n\nText.\n\n<!-- modmap:start src depth=1 -->\n```mermaid\n\
+             <!-- modmap:end -->\n\nText.\n\n<!-- modmap:start src --depth 1 -->\n```mermaid\n\
              flowchart LR\n  n0[\"src\"]\n```\n<!-- modmap:end -->\n"
         );
         assert_eq!(blocks.len(), 2);
@@ -141,8 +141,8 @@ mod tests {
             "line 2: <!-- modmap:start --> inside the diagram of line 1"
         );
         assert_eq!(
-            wrong("<!-- modmap:start depth=x -->\n<!-- modmap:end -->\n"),
-            "line 1: depth must be a whole number from 1: depth=x"
+            wrong("<!-- modmap:start --depth x -->\n<!-- modmap:end -->\n"),
+            "line 1: --depth must be a whole number from 1: x"
         );
         assert_eq!(
             wrong("\n<!-- modmap:start broken -->\n<!-- modmap:end -->\n"),

@@ -204,11 +204,20 @@ fn without_a_diagram_in_the_docs_it_prints_one_and_says_how_to_keep_it() {
 #[test]
 fn a_diagram_draws_the_folder_of_its_file_or_the_path_from_it() {
     let dir = copy("monorepo");
+    let (code, out, _) = run(dir.path(), &["--check"]);
+    assert!(
+        out.ends_with("\n2 of 2 diagrams are stale: run modmap to redraw it\n"),
+        "{out}"
+    );
+    assert_eq!(code, 1);
     let (code, out, _) = run(dir.path(), &[]);
     assert_eq!(
         out,
         "Updated apps/web/README.md:3\nUpdated docs/architecture.md:3\n"
     );
+    assert_eq!(code, 0);
+    let (code, out, _) = run(dir.path(), &["--check"]);
+    assert_eq!(out, "The 2 diagrams are up to date.\n");
     assert_eq!(code, 0);
     assert!(read(dir.path(), "apps/web/README.md").contains(
         "```mermaid\nflowchart LR\n  subgraph s0[\"src\"]\n    n0[\"App.jsx\"]\n    \
@@ -218,6 +227,11 @@ fn a_diagram_draws_the_folder_of_its_file_or_the_path_from_it() {
         "```mermaid\nflowchart LR\n  n0[\"apps/api/\"]\n  n1[\"apps/web/\"]\n  \
          n2[\"packages/shared/\"]\n  n0 --> n2\n  n1 --> n2\n```\n"
     ));
+    std::fs::write(dir.path().join("apps/web/src/Footer.jsx"), "").unwrap();
+    let architecture = read(dir.path(), "docs/architecture.md");
+    let (_, out, _) = run(dir.path(), &[]);
+    assert_eq!(out, "Updated apps/web/README.md:3\n");
+    assert_eq!(read(dir.path(), "docs/architecture.md"), architecture);
 }
 
 #[test]
@@ -243,14 +257,14 @@ fn a_wrong_diagram_says_its_file_and_line_and_nothing_is_written() {
     let dir = copy("monorepo");
     std::fs::write(
         dir.path().join("docs/architecture.md"),
-        "<!-- modmap:start depth=0 -->\n<!-- modmap:end -->\n",
+        "<!-- modmap:start --depth 0 -->\n<!-- modmap:end -->\n",
     )
     .unwrap();
     let (code, out, err) = run(dir.path(), &[]);
     assert_eq!(out, "");
     assert_eq!(
         err,
-        "modmap: docs/architecture.md: line 1: depth must be a whole number from 1: depth=0\n"
+        "modmap: docs/architecture.md: line 1: --depth must be a whole number from 1: 0\n"
     );
     assert_eq!(code, 2);
     assert!(!read(dir.path(), "apps/web/README.md").contains("flowchart"));
@@ -271,6 +285,19 @@ fn a_wrong_diagram_says_its_file_and_line_and_nothing_is_written() {
         );
         assert_eq!(code, 2);
     }
+}
+
+#[test]
+fn a_file_that_cannot_be_written_is_an_error() {
+    let dir = copy("commonjs-api");
+    let readme = dir.path().join("README.md");
+    let mut permissions = std::fs::metadata(&readme).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&readme, permissions).unwrap();
+    let (code, out, err) = run(dir.path(), &[]);
+    assert_eq!(out, "");
+    assert!(err.starts_with("modmap: cannot write README.md: "), "{err}");
+    assert_eq!(code, 2);
 }
 
 #[test]
@@ -301,13 +328,7 @@ fn a_file_that_does_not_parse_and_an_import_of_no_file_are_warned_about() {
 
 #[test]
 fn a_wrong_argument_prints_the_usage() {
-    for args in [
-        &["--nope"][..],
-        &["--depth", "1"],
-        &["--print", "--check"],
-        &["--github"],
-        &["--print", "--depth"],
-    ] {
+    for args in [&["--nope"][..], &["--depth", "1"], &["--github"]] {
         let (code, out, err) = run(&fixture("monorepo"), args);
         assert_eq!(out, "");
         assert_eq!(err, format!("{}\n", modmap::cli::USAGE), "{args:?}");
@@ -317,8 +338,12 @@ fn a_wrong_argument_prints_the_usage() {
 
 #[test]
 fn a_wrong_option_says_what_is_wrong() {
-    let (code, _, err) = run(&fixture("monorepo"), &["--print", "--depth", "0"]);
-    assert_eq!(err, "modmap: depth must be a whole number from 1: depth=0\n");
+    let (code, _, err) = run(&fixture("monorepo"), &["--print", "--check"]);
+    assert_eq!(
+        err,
+        "modmap: unknown option --check: modmap knows --depth, --include, --exclude, --files, \
+         --packages and --tests\n"
+    );
     assert_eq!(code, 2);
     let (code, _, err) = run(&fixture("monorepo"), &["--print", "apps", "packages"]);
     assert_eq!(err, "modmap: two folders to draw: apps and packages\n");
