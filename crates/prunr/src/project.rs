@@ -683,18 +683,25 @@ fn analyze_file(
 }
 
 /// The source file of the project a script names, relative to `dir`, with or without its
-/// extension.
-fn script_file(dir: &Path, argument: &str, paths: &BTreeMap<PathBuf, FileId>) -> Option<FileId> {
-    let path = dir.join(argument);
-    let with_extension = EXTENSIONS.iter().map(|extension| {
-        let mut name = path.clone().into_os_string();
-        name.push(format!(".{extension}"));
-        PathBuf::from(name)
-    });
-    std::iter::once(path.clone())
-        .chain(with_extension)
-        .find(|path| path.is_file())
-        .and_then(|path| paths.get(&sugomi_core::resolve::canonical(&path)).cloned())
+/// extension. One in a build folder (`node dist/server.js`) is found in the source it is compiled
+/// from (`src/server.ts`), as an entry of `package.json` is.
+fn script_file(
+    resolver: &Resolver,
+    dir: &Path,
+    argument: &str,
+    paths: &BTreeMap<PathBuf, FileId>,
+) -> Option<FileId> {
+    let from = dir.join("package.json");
+    from_build(argument).iter().find_map(|candidate| {
+        let local = match candidate.starts_with(['.', '/']) || Path::new(candidate).is_absolute() {
+            true => candidate.clone(),
+            false => format!("./{candidate}"),
+        };
+        match resolver.resolve(&from, &local) {
+            Target::File(path) => paths.get(&path).cloned(),
+            _ => None,
+        }
+    })
 }
 
 /// The files other than `from` that a require pattern in `from` can load: those the glob
@@ -1183,7 +1190,7 @@ impl Project {
                         },
                     };
                     let base = root.join(dir);
-                    let file = |argument: &String| script_file(&base, argument, &paths);
+                    let file = |argument: &String| script_file(&resolver, &base, argument, &paths);
                     entries.extend(run.preloads.iter().filter_map(file));
                     entries.extend(run.candidates.iter().find_map(file));
                 }
