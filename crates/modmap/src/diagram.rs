@@ -83,36 +83,32 @@ pub fn diagram(graph: &Graph, options: &Options) -> Result<String, String> {
         red.extend(group.iter().map(|file| node(file)));
     }
 
+    // Each node in a subgraph of its parent folder, named by what is left of its path.
     let mut out = String::from("flowchart LR\n");
-    match level {
-        Some(_) => {
-            for node in &nodes {
-                out += &format!("  {}[\"{node}\"]\n", id[node.as_str()]);
+    let mut folders: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
+    for node in &nodes {
+        let path = node.strip_suffix('/').unwrap_or(node);
+        let (folder, name) = match path.rsplit_once('/') {
+            Some((folder, _)) => (folder, &node[folder.len() + 1..]),
+            None => ("", node.as_str()),
+        };
+        folders.entry(folder).or_default().push((node, name));
+    }
+    let mut subgraphs = 0;
+    for (folder, nodes) in &folders {
+        let indent = match folder.is_empty() {
+            true => "  ",
+            false => {
+                out += &format!("  subgraph s{subgraphs}[\"{folder}\"]\n");
+                subgraphs += 1;
+                "    "
             }
+        };
+        for (node, name) in nodes {
+            out += &format!("{indent}{}[\"{name}\"]\n", id[node]);
         }
-        None => {
-            let mut folders: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-            for file in &files {
-                let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
-                folders.entry(folder).or_default().push(file);
-            }
-            for (index, (folder, files)) in folders.iter().enumerate() {
-                let indent = match folder.is_empty() {
-                    true => "  ",
-                    false => "    ",
-                };
-                if !folder.is_empty() {
-                    let index = index - usize::from(folders.contains_key(""));
-                    out += &format!("  subgraph s{index}[\"{folder}\"]\n");
-                }
-                for file in files {
-                    let name = file.rsplit('/').next().expect("a file has a name");
-                    out += &format!("{indent}{}[\"{name}\"]\n", id[file]);
-                }
-                if !folder.is_empty() {
-                    out += "  end\n";
-                }
-            }
+        if !folder.is_empty() {
+            out += "  end\n";
         }
     }
     let packages: BTreeSet<(String, &str)> = match options.packages {
