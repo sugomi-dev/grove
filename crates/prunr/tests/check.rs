@@ -1841,6 +1841,16 @@ fn the_files_scripts_run_are_entries() {
 }
 
 #[test]
+fn a_script_that_runs_the_build_starts_at_its_source() {
+    let run = check("script-build");
+    assert_eq!(run.code, 1);
+    assert_eq!(
+        run.stdout,
+        "unused-file           src/dead.ts\n\nerrors: 1, warnings: 0\n"
+    );
+}
+
+#[test]
 fn playwright_runs_its_test_dir_setup_reporters_and_web_servers() {
     let run = check("playwright");
     assert_eq!(run.code, 1);

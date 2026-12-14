@@ -1,0 +1,13 @@
+{
+  "name": "script-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "worker": "node --enable-source-maps ./build/jobs/worker.js"
+  },
+  "dependencies": {
+    "express": "^5.0.0"
+  }
+}
