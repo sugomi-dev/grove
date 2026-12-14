@@ -22,7 +22,7 @@ jobs:
       contents: write
       pull-requests: write
     # Each tool is a package of release-please, named by its folder. `created`, `tag` and
-    # `version` are prunr's; envdrift's are prefixed.
+    # `version` are prunr's; the other tools' are prefixed.
     outputs:
       any: ${{ steps.release.outputs.releases_created }}
       created: ${{ steps.release.outputs['crates/prunr--release_created'] }}
@@ -31,6 +31,9 @@ jobs:
       envdrift-created: ${{ steps.release.outputs['crates/envdrift--release_created'] }}
       envdrift-tag: ${{ steps.release.outputs['crates/envdrift--tag_name'] }}
       envdrift-version: ${{ steps.release.outputs['crates/envdrift--version'] }}
+      modmap-created: ${{ steps.release.outputs['crates/modmap--release_created'] }}
+      modmap-tag: ${{ steps.release.outputs['crates/modmap--tag_name'] }}
+      modmap-version: ${{ steps.release.outputs['crates/modmap--version'] }}
     steps:
       # A token of its own, so the release PR runs the required checks: GitHub runs no
       # workflow for a PR opened with GITHUB_TOKEN. Until the secret exists, there is no
@@ -71,6 +74,7 @@ jobs:
           RELEASES: >-
             ${{ needs.release-please.outputs.tag }} ${{ needs.release-please.outputs.version }}
             ${{ needs.release-please.outputs.envdrift-tag }} ${{ needs.release-please.outputs.envdrift-version }}
+            ${{ needs.release-please.outputs.modmap-tag }} ${{ needs.release-please.outputs.modmap-version }}
         run: |
           set -- $RELEASES
           while [ "$#" -ge 2 ]; do
@@ -98,11 +102,11 @@ jobs:
       - if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --locked --target ${{ matrix.target }} -p prunr -p envdrift
+      - run: cargo build --release --locked --target ${{ matrix.target }} -p prunr -p envdrift -p modmap
       - name: Collect the binaries
         shell: bash
         run: |
-          for tool in prunr envdrift; do
+          for tool in prunr envdrift modmap; do
             mkdir -p "dist/$tool"
             executable=$tool
             if [[ "${{ matrix.platform }}" == win32-* ]]; then executable=$tool.exe; fi
@@ -117,6 +121,11 @@ jobs:
         with:
           name: envdrift-${{ matrix.platform }}
           path: dist/envdrift/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: modmap-${{ matrix.platform }}
+          path: dist/modmap/
           if-no-files-found: error
 
   static:
@@ -138,11 +147,15 @@ jobs:
         with:
           name: envdrift-${{ matrix.platform }}
           path: bin
-      - run: chmod +x bin/prunr bin/envdrift
+      - uses: actions/download-artifact@v8
+        with:
+          name: modmap-${{ matrix.platform }}
+          path: bin
+      - run: chmod +x bin/prunr bin/envdrift bin/modmap
       - name: Run on Alpine (musl) and Debian 11 (old glibc)
         run: |
           for image in alpine:3 debian:11; do
-            for tool in prunr envdrift; do
+            for tool in prunr envdrift modmap; do
               docker run --rm -v "$PWD/bin:/opt/bin:ro" "$image" "/opt/bin/$tool" --version
             done
           done
@@ -165,6 +178,7 @@ jobs:
           # The tag of each tool released, empty for one that was not.
           PRUNR_TAG: ${{ needs.release-please.outputs.created == 'true' && needs.release-please.outputs.tag || '' }}
           ENVDRIFT_TAG: ${{ needs.release-please.outputs.envdrift-created == 'true' && needs.release-please.outputs.envdrift-tag || '' }}
+          MODMAP_TAG: ${{ needs.release-please.outputs.modmap-created == 'true' && needs.release-please.outputs.modmap-tag || '' }}
         run: |
           upload() {
             local tool=$1 tag=$2
@@ -180,6 +194,7 @@ jobs:
           }
           upload prunr "$PRUNR_TAG"
           upload envdrift "$ENVDRIFT_TAG"
+          upload modmap "$MODMAP_TAG"
 
   npm:
     name: npm packages
@@ -198,7 +213,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
-      # Each tool is published only by its own release; a pull request packs both.
+      # Each tool is published only by its own release; a pull request packs them all.
       - name: prunr (pack only on a pull request)
         if: needs.release-please.outputs.created == 'true' || github.event_name == 'pull_request'
         env:
@@ -211,6 +226,12 @@ jobs:
           DRY_RUN: ${{ github.event_name == 'pull_request' && '1' || '' }}
           VERSION: ${{ needs.release-please.outputs.envdrift-version || '0.0.0-dry-run' }}
         run: node npm/publish.mjs envdrift "$VERSION" artifacts
+      - name: modmap (pack only on a pull request)
+        if: needs.release-please.outputs.modmap-created == 'true' || github.event_name == 'pull_request'
+        env:
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          VERSION: ${{ needs.release-please.outputs.modmap-version || '0.0.0-dry-run' }}
+        run: node npm/publish.mjs modmap "$VERSION" artifacts
 
   vscode:
     name: VS Code extension
@@ -256,7 +277,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        package: ["@prunr/prunr", "@sugomi-js/prunr", "@sugomi-js/envdrift"]
+        package: ["@prunr/prunr", "@sugomi-js/prunr", "@sugomi-js/envdrift", "@sugomi-js/modmap"]
         include:
           - package: "@prunr/prunr"
             tool: prunr
@@ -264,6 +285,8 @@ jobs:
             tool: prunr
           - package: "@sugomi-js/envdrift"
             tool: envdrift
+          - package: "@sugomi-js/modmap"
+            tool: modmap
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/setup-node@v7
@@ -275,6 +298,7 @@ jobs:
           # Empty for a tool that was not released: there is nothing to install then.
           PRUNR_VERSION: ${{ needs.release-please.outputs.created == 'true' && needs.release-please.outputs.version || '' }}
           ENVDRIFT_VERSION: ${{ needs.release-please.outputs.envdrift-created == 'true' && needs.release-please.outputs.envdrift-version || '' }}
+          MODMAP_VERSION: ${{ needs.release-please.outputs.modmap-created == 'true' && needs.release-please.outputs.modmap-version || '' }}
           TOOL: ${{ matrix.tool }}
           PACKAGE: ${{ matrix.package }}
         # npm takes a few minutes to serve a new version, so this retries for up to ten minutes.
@@ -282,6 +306,7 @@ jobs:
           case "$TOOL" in
             prunr) VERSION=$PRUNR_VERSION ;;
             envdrift) VERSION=$ENVDRIFT_VERSION ;;
+            modmap) VERSION=$MODMAP_VERSION ;;
           esac
           if [ -z "$VERSION" ]; then
             echo "$TOOL was not released"

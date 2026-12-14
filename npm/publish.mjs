@@ -30,6 +30,15 @@ const tools = {
     ],
     files: ["crates/envdrift/README.md", "LICENSE"],
   },
+  modmap: {
+    names: [
+      {
+        main: "@sugomi-js/modmap",
+        platformPackage: (platform) => `@sugomi-js/modmap-${platform}`,
+      },
+    ],
+    files: ["crates/modmap/README.md", "LICENSE"],
+  },
 };
 
 const [tool, version, artifacts] = process.argv.slice(2);
