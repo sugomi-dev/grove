@@ -1,0 +1,69 @@
+name: modmap
+description: Draws the module graph of a JavaScript or TypeScript project, in Mermaid, into its Markdown files
+author: sugomi-dev
+branding:
+  icon: share-2
+  color: green
+
+inputs:
+  check:
+    description: Write nothing, and fail when a diagram is not the module graph of the code. For pull requests.
+    default: "false"
+  commit:
+    description: Commit and push the Markdown files when a diagram changed. Needs contents write permission and a checked-out branch.
+    default: "false"
+  commit-message:
+    description: The message of that commit.
+    default: "docs: redraw the module diagrams"
+  files:
+    description: Only these Markdown files, separated by spaces, relative to working-directory (default every Markdown file).
+    default: ""
+  working-directory:
+    description: The root of the project.
+    default: .
+  version:
+    description: The version of @sugomi-js/modmap to run.
+    default: latest
+
+outputs:
+  exit-code:
+    description: The exit code of modmap (0 drawn or up to date, 1 a diagram is stale, 2 error).
+    value: ${{ steps.draw.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - id: draw
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        MODMAP_VERSION: ${{ inputs.version }}
+        MODMAP_CHECK: ${{ inputs.check }}
+        MODMAP_FILES: ${{ inputs.files }}
+      run: |
+        args=()
+        if [ "$MODMAP_CHECK" = "true" ]; then args+=(--check --github); fi
+        read -ra files <<< "$MODMAP_FILES"
+        args+=("${files[@]}")
+        set +e
+        npx --yes "@sugomi-js/modmap@$MODMAP_VERSION" "${args[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"
+    - if: inputs.commit == 'true' && inputs.check != 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        MODMAP_MESSAGE: ${{ inputs.commit-message }}
+      run: |
+        git add --update -- '*.md'
+        if git diff --cached --quiet; then
+          echo "The diagrams did not change: nothing to commit."
+          exit 0
+        fi
+        git -c user.name="github-actions[bot]" \
+          -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+          commit --message "$MODMAP_MESSAGE"
+        # The branch can move during the run: rebase on it once and push again.
+        git push || { git pull --rebase && git push; }

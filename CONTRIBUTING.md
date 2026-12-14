@@ -23,9 +23,14 @@ cargo llvm-cov --workspace --fail-under-lines 100 --fail-under-functions 100
   `crates/prunr/tests/check.rs`.
 - `crates/sugomi-core/`: o núcleo que as ferramentas do sugomi-js compartilham: `source` (quais
   arquivos são fontes), `walk` (os arquivos do projeto), `parse` (o parse com oxc), `resolve` (para
-  onde aponta um `require` ou `import`) e `edit` (edições no texto de um fonte).
+  onde aponta um `require` ou `import`), `imports` (os módulos que um fonte importa), `graph` (o
+  grafo de módulos de um projeto), `cycles` (os ciclos de um grafo) e `edit` (edições no texto de
+  um fonte).
 - `crates/envdrift/`: o envdrift, com as fixtures dele em `tests/fixtures/`; a Action fica em
   `envdrift/action.yml` (`uses: sugomi-dev/sugomi-js/envdrift@v0`).
+- `crates/modmap/`: o modmap, com as fixtures dele em `tests/fixtures/`; a Action fica em
+  `modmap/action.yml` (`uses: sugomi-dev/sugomi-js/modmap@v0`). Depois de mudar o desenho, rode
+  `cargo run -p modmap -- README.md` em `crates/modmap` para redesenhar o exemplo do README.
 - `npm/`: o pacote `@prunr/prunr`, o launcher que executa o binário da plataforma e o script que
   publica tudo.
 - `assets/brand/`: o logo, gerado por `generate.py`.
@@ -39,16 +44,16 @@ e o `npm pack` de cada pacote. A `main` só aceita PRs com tudo verde, por squas
 ## Releases
 
 O [release-please](https://github.com/googleapis/release-please) mantém um PR de release aberto
-para cada ferramenta com commits novos na pasta dela (`crates/prunr`, `crates/envdrift`), com a
-próxima versão e o CHANGELOG. As tags são `v0.x.y` para o prunr e `envdrift-v0.x.y` para o
-envdrift. Ao fazer merge de um deles, o workflow `release`:
+para cada ferramenta com commits novos na pasta dela (`crates/prunr`, `crates/envdrift`,
+`crates/modmap`), com a próxima versão e o CHANGELOG. As tags são `v0.x.y` para o prunr e
+`<ferramenta>-v0.x.y` para as outras (`envdrift-v0.1.0`). Ao fazer merge de um deles, o workflow `release`:
 
 1. compila os 5 binários de cada ferramenta e confere que os de Linux rodam em Alpine e Debian 11;
 2. anexa os binários da ferramenta lançada e os `.sha256` ao release dela no GitHub;
 3. publica no npm, com *trusted publishing* (OIDC, sem token), só a ferramenta lançada:
    `@prunr/<plataforma>` e `@prunr/prunr` e, enquanto o escopo `@prunr` não é aposentado, também
-   `@sugomi-js/prunr-<plataforma>` e `@sugomi-js/prunr`; ou `@sugomi-js/envdrift-<plataforma>` e
-   `@sugomi-js/envdrift`;
+   `@sugomi-js/prunr-<plataforma>` e `@sugomi-js/prunr`; ou, para as outras,
+   `@sugomi-js/<ferramenta>-<plataforma>` e `@sugomi-js/<ferramenta>`;
 4. instala do npm o pacote lançado em Linux, macOS e Windows e roda `npx <ferramenta> --version`;
 5. move a tag `v0` para o release, que é a versão das Actions de todas as ferramentas.
 

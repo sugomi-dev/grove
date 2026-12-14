@@ -45,6 +45,18 @@
           "jsonpath": "$.package[?(@.name.value=='envdrift')].version"
         }
       ]
+    },
+    "crates/modmap": {
+      "release-type": "rust",
+      "package-name": "modmap",
+      "component": "modmap",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "/Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value=='modmap')].version"
+        }
+      ]
     }
   }
 }

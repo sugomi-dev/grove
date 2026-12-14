@@ -8,6 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+rayon.workspace = true
 dunce.workspace = true
 ignore.workspace = true
 nodejs-built-in-modules.workspace = true
