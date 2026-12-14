@@ -352,6 +352,19 @@ fn a_wrong_option_says_what_is_wrong() {
 }
 
 #[test]
+fn the_readme_shows_the_diagram_of_its_example() {
+    let (code, out, _) = run(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        &["--check", "README.md"],
+    );
+    assert_eq!(
+        out, "The diagram is up to date.\n",
+        "run modmap README.md in crates/modmap"
+    );
+    assert_eq!(code, 0);
+}
+
+#[test]
 fn help_and_version() {
     let (code, out, _) = run(&fixture("monorepo"), &["--help"]);
     assert!(out.starts_with("modmap draws"), "{out}");
