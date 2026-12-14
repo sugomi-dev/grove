@@ -383,9 +383,13 @@ flowchart LR
             draw(&graph(&modules), ""),
             Ok("\
 flowchart LR
-  n0[\"src/api/orders/\"]
-  n1[\"src/api/users/\"]
-  n2[\"src/db/\"]
+  subgraph s0[\"src\"]
+    n2[\"db/\"]
+  end
+  subgraph s1[\"src/api\"]
+    n0[\"orders/\"]
+    n1[\"users/\"]
+  end
   n1 --> n2
 "
             .to_string())

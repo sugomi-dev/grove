@@ -224,8 +224,9 @@ fn a_diagram_draws_the_folder_of_its_file_or_the_path_from_it() {
          n1[\"main.jsx\"]\n  end\n  n1 --> n0\n```\n"
     ));
     assert!(read(dir.path(), "docs/architecture.md").contains(
-        "```mermaid\nflowchart LR\n  n0[\"apps/api/\"]\n  n1[\"apps/web/\"]\n  \
-         n2[\"packages/shared/\"]\n  n0 --> n2\n  n1 --> n2\n```\n"
+        "```mermaid\nflowchart LR\n  subgraph s0[\"apps\"]\n    n0[\"api/\"]\n    \
+         n1[\"web/\"]\n  end\n  subgraph s1[\"packages\"]\n    n2[\"shared/\"]\n  end\n  \
+         n0 --> n2\n  n1 --> n2\n```\n"
     ));
     std::fs::write(dir.path().join("apps/web/src/Footer.jsx"), "").unwrap();
     let architecture = read(dir.path(), "docs/architecture.md");
