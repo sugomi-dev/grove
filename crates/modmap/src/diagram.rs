@@ -1,6 +1,9 @@
 //! The Mermaid diagram of a module graph: a node per file, or per folder when the files are too
 //! many to read, with the cycles in red.
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use sugomi_core::cycles::cyclic;
 use sugomi_core::graph::Graph;
 
 use crate::options::Options;
@@ -10,8 +13,233 @@ pub const MOST_NODES: usize = 30;
 
 /// The Mermaid flowchart of `graph` as `options` say, with paths relative to the graph's root.
 /// Fails when no module is left to draw.
-pub fn diagram(_graph: &Graph, _options: &Options) -> Result<String, String> {
-    Err(String::new())
+pub fn diagram(graph: &Graph, options: &Options) -> Result<String, String> {
+    let include = globs(&options.include);
+    let exclude = globs(&options.exclude);
+    let files: BTreeSet<&str> = graph
+        .modules
+        .keys()
+        .map(String::as_str)
+        .filter(|file| {
+            (options.tests || !is_test(file))
+                && (options.include.is_empty() || include.is_match(file))
+                && !exclude.is_match(file)
+        })
+        .collect();
+    if files.is_empty() {
+        return Err("no module to draw".to_string());
+    }
+    let level = match (options.files, options.depth) {
+        (true, _) => None,
+        (false, Some(depth)) => Some(Level { base: 0, depth }),
+        (false, None) => readable(&files),
+    };
+    let node = |file: &str| group(file, level);
+
+    // The imports between the files drawn, as edges between their nodes; an edge brings only
+    // types when every import it stands for does.
+    let mut edges: BTreeMap<(String, String), bool> = BTreeMap::new();
+    let mut runtime: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for file in &files {
+        let imports = &graph.modules[*file].imports;
+        let targets = runtime.entry(file).or_default();
+        for (target, &type_only) in imports {
+            let Some(target) = files.get(target.as_str()) else {
+                continue;
+            };
+            if !type_only {
+                targets.insert(target);
+            }
+            let (from, to) = (node(file), node(target));
+            if from != to {
+                *edges.entry((from, to)).or_insert(type_only) &= type_only;
+            }
+        }
+    }
+    let nodes: BTreeSet<String> = files.iter().map(|file| node(file)).collect();
+    let id: BTreeMap<&str, String> = nodes
+        .iter()
+        .enumerate()
+        .map(|(index, node)| (node.as_str(), format!("n{index}")))
+        .collect();
+
+    // A node is red when it is on a cycle, or holds one; an edge, when it is on one.
+    let mut between: BTreeMap<&str, BTreeSet<&str>> = nodes
+        .iter()
+        .map(|node| (node.as_str(), BTreeSet::new()))
+        .collect();
+    for ((from, to), type_only) in &edges {
+        if !type_only {
+            between.get_mut(from.as_str()).expect("a node").insert(to);
+        }
+    }
+    let cycle_of: BTreeMap<&str, usize> = cyclic(&between)
+        .into_iter()
+        .enumerate()
+        .flat_map(|(index, group)| group.into_iter().map(move |node| (node, index)))
+        .collect();
+    let mut red: BTreeSet<String> = cycle_of.keys().map(|node| node.to_string()).collect();
+    for group in cyclic(&runtime) {
+        red.extend(group.iter().map(|file| node(file)));
+    }
+
+    let mut out = String::from("flowchart LR\n");
+    match level {
+        Some(_) => {
+            for node in &nodes {
+                out += &format!("  {}[\"{node}\"]\n", id[node.as_str()]);
+            }
+        }
+        None => {
+            let mut folders: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+            for file in &files {
+                let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
+                folders.entry(folder).or_default().push(file);
+            }
+            for (index, (folder, files)) in folders.iter().enumerate() {
+                let indent = match folder.is_empty() {
+                    true => "  ",
+                    false => "    ",
+                };
+                if !folder.is_empty() {
+                    let index = index - usize::from(folders.contains_key(""));
+                    out += &format!("  subgraph s{index}[\"{folder}\"]\n");
+                }
+                for file in files {
+                    let name = file.rsplit('/').next().expect("a file has a name");
+                    out += &format!("{indent}{}[\"{name}\"]\n", id[file]);
+                }
+                if !folder.is_empty() {
+                    out += "  end\n";
+                }
+            }
+        }
+    }
+    let packages: BTreeSet<(String, &str)> = match options.packages {
+        true => files
+            .iter()
+            .flat_map(|file| {
+                let from = node(file);
+                graph.modules[*file]
+                    .packages
+                    .iter()
+                    .map(move |package| (from.clone(), package.as_str()))
+            })
+            .collect(),
+        false => BTreeSet::new(),
+    };
+    let names: BTreeSet<&str> = packages.iter().map(|(_, package)| *package).collect();
+    let package_id: BTreeMap<&str, String> = names
+        .iter()
+        .enumerate()
+        .map(|(index, package)| (*package, format!("p{index}")))
+        .collect();
+    for (package, id) in &package_id {
+        out += &format!("  {id}{{{{\"{package}\"}}}}\n");
+    }
+    let mut red_edges = Vec::new();
+    for (index, ((from, to), type_only)) in edges.iter().enumerate() {
+        let arrow = match type_only {
+            true => "-.->",
+            false => "-->",
+        };
+        out += &format!("  {} {arrow} {}\n", id[from.as_str()], id[to.as_str()]);
+        let cycle = cycle_of.get(from.as_str());
+        if !type_only && cycle.is_some() && cycle == cycle_of.get(to.as_str()) {
+            red_edges.push(index.to_string());
+        }
+    }
+    for (from, package) in &packages {
+        out += &format!("  {} --> {}\n", id[from.as_str()], package_id[package]);
+    }
+    if !red.is_empty() {
+        let red: Vec<&str> = nodes
+            .iter()
+            .filter(|node| red.contains(*node))
+            .map(|node| id[node.as_str()].as_str())
+            .collect();
+        out += &format!("  classDef cycle {RED}\n  class {} cycle\n", red.join(","));
+    }
+    if !red_edges.is_empty() {
+        out += &format!("  linkStyle {} {RED}\n", red_edges.join(","));
+    }
+    Ok(out)
+}
+
+/// How cycles are drawn: in red, thicker.
+const RED: &str = "stroke:#cf222e,stroke-width:2px";
+
+/// The level files are grouped at: `depth` folders below the `base` first ones.
+#[derive(Clone, Copy)]
+struct Level {
+    base: usize,
+    depth: usize,
+}
+
+/// The node of `file`: the file, or its folder `level` levels down. A file above the level is
+/// its own node.
+fn group(file: &str, level: Option<Level>) -> String {
+    let folders: Vec<&str> = file.split('/').collect();
+    let folders = &folders[..folders.len() - 1];
+    match level {
+        Some(Level { base, depth }) if folders.len() > base => {
+            let take = folders.len().min(base + depth);
+            format!("{}/", folders[..take].join("/"))
+        }
+        _ => file.to_string(),
+    }
+}
+
+/// The level that keeps a diagram of `files` readable: a node per file when they are few, else
+/// the deepest level of folders with no more than `MOST_NODES` nodes, counted below the folders
+/// all files share.
+fn readable(files: &BTreeSet<&str>) -> Option<Level> {
+    if files.len() <= MOST_NODES {
+        return None;
+    }
+    let folders = |file: &&str| file.split('/').count() - 1;
+    let first = *files.first().expect("files to draw");
+    let base = (0..folders(&first))
+        .take_while(|&level| {
+            let prefix: Vec<&str> = first.split('/').take(level + 1).collect();
+            files.iter().all(|file| {
+                folders(file) > level && file.split('/').take(level + 1).eq(prefix.iter().copied())
+            })
+        })
+        .count();
+    let deepest = files.iter().map(folders).max().expect("files to draw") - base;
+    let level = (1..=deepest)
+        .rev()
+        .map(|depth| Level { base, depth })
+        .find(|&level| {
+            let nodes: BTreeSet<String> =
+                files.iter().map(|file| group(file, Some(level))).collect();
+            nodes.len() <= MOST_NODES
+        });
+    Some(level.unwrap_or(Level { base, depth: 1 }))
+}
+
+/// A test, a mock or a fixture of one: under `test/`, `tests/`, `__tests__/` or `__mocks__/`,
+/// or named `*.test.*` or `*.spec.*`.
+fn is_test(file: &str) -> bool {
+    let mut parts = file.split('/').rev();
+    let name = parts.next().expect("a file has a name");
+    name.contains(".test.")
+        || name.contains(".spec.")
+        || parts.any(|folder| matches!(folder, "test" | "tests" | "__tests__" | "__mocks__"))
+}
+
+/// The globs of an option, where `*` stops at a `/`. They are checked when read.
+fn globs(globs: &[String]) -> globset::GlobSet {
+    let mut set = globset::GlobSetBuilder::new();
+    for glob in globs {
+        let glob = globset::GlobBuilder::new(glob)
+            .literal_separator(true)
+            .build()
+            .expect("the options checked their globs");
+        set.add(glob);
+    }
+    set.build().expect("globs that each build build together")
 }
 
 #[cfg(test)]
@@ -43,7 +271,10 @@ mod tests {
     fn app() -> Graph {
         graph(&[
             ("index.js", &["api/users.js", "lib/db.js", "pkg:express"]),
-            ("api/users.js", &["lib/db.js", "type:api/types.ts", "pkg:zod"]),
+            (
+                "api/users.js",
+                &["lib/db.js", "type:api/types.ts", "pkg:zod"],
+            ),
             ("api/types.ts", &[]),
             ("lib/db.js", &["lib/log.js", "pkg:pg"]),
             ("lib/log.js", &["lib/db.js"]),
@@ -53,7 +284,10 @@ mod tests {
     }
 
     fn draw(graph: &Graph, words: &str) -> Result<String, String> {
-        diagram(graph, &Options::from_words(words.split_whitespace()).unwrap())
+        diagram(
+            graph,
+            &Options::from_words(words.split_whitespace()).unwrap(),
+        )
     }
 
     #[test]
@@ -177,7 +411,10 @@ flowchart LR
     #[test]
     fn a_folder_include_and_exclude_choose_the_files() {
         let drawn = draw(&app(), "include=lib/** exclude=**/log.js").unwrap();
-        assert_eq!(drawn, "flowchart LR\n  subgraph s0[\"lib\"]\n    n0[\"db.js\"]\n  end\n");
+        assert_eq!(
+            drawn,
+            "flowchart LR\n  subgraph s0[\"lib\"]\n    n0[\"db.js\"]\n  end\n"
+        );
         assert_eq!(
             draw(&app(), "include=docs/**"),
             Err("no module to draw".to_string())
