@@ -1,0 +1,9 @@
+{
+  "name": "commonjs-api",
+  "private": true,
+  "main": "src/index.js",
+  "dependencies": {
+    "express": "^5.0.0",
+    "pg": "^8.0.0"
+  }
+}
