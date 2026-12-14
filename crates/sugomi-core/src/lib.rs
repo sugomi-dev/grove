@@ -3,6 +3,7 @@
 
 pub mod edit;
 pub mod github;
+pub mod imports;
 pub mod parse;
 pub mod resolve;
 pub mod source;
