@@ -24,8 +24,39 @@ pub struct Options {
 impl Options {
     /// The options a marker writes as words: a path, `depth=N`, `include=<glob>`,
     /// `exclude=<glob>`, `files`, `packages` and `tests`. Fails with what is wrong.
-    pub fn from_words<'a>(_words: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
-        Ok(Self::default())
+    pub fn from_words<'a>(words: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
+        let mut options = Self::default();
+        for word in words {
+            match word.split_once('=') {
+                Some(("depth", value)) => {
+                    let depth = value.parse().ok().filter(|depth| *depth > 0);
+                    options.depth =
+                        Some(depth.ok_or_else(|| {
+                            format!("depth must be a whole number from 1: {word}")
+                        })?);
+                }
+                Some((key @ ("include" | "exclude"), glob)) => {
+                    globset::Glob::new(glob)
+                        .map_err(|error| format!("{word} is no glob: {}", error.kind()))?;
+                    match key {
+                        "include" => options.include.push(glob.to_string()),
+                        _ => options.exclude.push(glob.to_string()),
+                    }
+                }
+                None if word == "files" => options.files = true,
+                None if word == "packages" => options.packages = true,
+                None if word == "tests" => options.tests = true,
+                None if options.path.is_empty() => options.path = word.to_string(),
+                None => return Err(format!("two folders to draw: {} and {word}", options.path)),
+                Some(_) => {
+                    return Err(format!(
+                        "unknown option {word}: modmap knows depth, include, exclude, files, \
+                         packages and tests"
+                    ));
+                }
+            }
+        }
+        Ok(options)
     }
 }
 
@@ -45,7 +76,9 @@ mod tests {
     #[test]
     fn every_option_as_words() {
         assert_eq!(
-            words("src/api depth=2 include=**/*.ts include=*.js exclude=gen/** files packages tests"),
+            words(
+                "src/api depth=2 include=**/*.ts include=*.js exclude=gen/** files packages tests"
+            ),
             Ok(Options {
                 path: "src/api".into(),
                 depth: Some(2),
@@ -70,8 +103,11 @@ mod tests {
         );
         assert_eq!(
             words("colors=red"),
-            Err("unknown option colors=red: modmap knows depth, include, exclude, files, \
-                 packages and tests".into())
+            Err(
+                "unknown option colors=red: modmap knows depth, include, exclude, files, \
+                 packages and tests"
+                    .into()
+            )
         );
         assert_eq!(
             words("src lib"),
