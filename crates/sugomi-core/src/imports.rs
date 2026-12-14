@@ -1,7 +1,8 @@
 //! The modules a source imports: `import`, `export ... from`, `import()`, `require()` and
 //! TypeScript's `import x = require()`, each with whether it only brings types.
 
-use oxc_ast::ast::Program;
+use oxc_ast::AstKind;
+use oxc_ast::ast::{Expression, ImportDeclarationSpecifier, TSModuleReference};
 use oxc_semantic::Semantic;
 
 /// One module a source imports.
@@ -13,10 +14,82 @@ pub struct Import {
     pub type_only: bool,
 }
 
-/// The modules `program` imports, in the order they appear. A specifier only known at runtime
+/// The modules the program of `semantic` imports, in the order they appear. A specifier only known at runtime
 /// (`require(name)`) is left out.
-pub fn imports(_program: &Program, _semantic: &Semantic) -> Vec<Import> {
-    Vec::new()
+pub fn imports(semantic: &Semantic) -> Vec<Import> {
+    let import = |specifier: String, type_only| Import {
+        specifier,
+        type_only,
+    };
+    semantic
+        .nodes()
+        .iter()
+        .filter_map(|node| match node.kind() {
+            AstKind::ImportDeclaration(declaration) => {
+                let specifiers = declaration
+                    .specifiers
+                    .as_deref()
+                    .map_or(&[][..], |s| s.as_slice());
+                let every_name_is_a_type = !specifiers.is_empty()
+                    && specifiers.iter().all(|specifier| {
+                        matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(named)
+                            if named.import_kind.is_type())
+                    });
+                Some(import(
+                    declaration.source.value.display().to_string(),
+                    declaration.import_kind.is_type() || every_name_is_a_type,
+                ))
+            }
+            AstKind::ExportFromDeclaration(export) => Some(import(
+                export.source.value.display().to_string(),
+                export.export_kind.is_type()
+                    || (!export.specifiers.is_empty()
+                        && export.specifiers.iter().all(|s| s.export_kind.is_type())),
+            )),
+            AstKind::ExportAllDeclaration(export) => Some(import(
+                export.source.value.display().to_string(),
+                export.export_kind.is_type(),
+            )),
+            AstKind::ImportExpression(expression) => {
+                Some(import(literal(&expression.source)?, false))
+            }
+            AstKind::CallExpression(call) => {
+                let Expression::Identifier(callee) = &call.callee else {
+                    return None;
+                };
+                if callee.name != "require" || !semantic.is_reference_to_global_variable(callee) {
+                    return None;
+                }
+                Some(import(
+                    literal(call.arguments.first()?.as_expression()?)?,
+                    false,
+                ))
+            }
+            AstKind::TSImportEqualsDeclaration(declaration) => {
+                let TSModuleReference::ExternalModuleReference(reference) =
+                    &declaration.module_reference
+                else {
+                    return None;
+                };
+                Some(import(
+                    reference.expression.value.display().to_string(),
+                    declaration.import_kind.is_type(),
+                ))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The text of a specifier written in the code: a string, or a template without expressions.
+fn literal(expression: &Expression) -> Option<String> {
+    match expression {
+        Expression::StringLiteral(literal) => Some(literal.value.display().to_string()),
+        Expression::TemplateLiteral(template) => template
+            .single_quasi()
+            .map(|quasi| quasi.display().to_string()),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -26,13 +99,11 @@ mod tests {
     use super::*;
 
     fn found(source: &str, path: &str) -> Vec<(String, bool)> {
-        crate::parse::parse(source, Path::new(path), |program, semantic| {
-            imports(program, semantic)
-        })
-        .unwrap()
-        .into_iter()
-        .map(|import| (import.specifier, import.type_only))
-        .collect()
+        crate::parse::parse(source, Path::new(path), |_, semantic| imports(semantic))
+            .unwrap()
+            .into_iter()
+            .map(|import| (import.specifier, import.type_only))
+            .collect()
     }
 
     fn runtime(specifiers: &[&str]) -> Vec<(String, bool)> {
@@ -54,7 +125,10 @@ mod tests {
     fn requires_and_dynamic_imports_with_a_static_specifier() {
         let source = "const a = require('./a');\nrequire(`./b`);\nimport('./c');\n\
                       require(name);\nimport(`./${name}`);\nrequire('./d', 1);";
-        assert_eq!(found(source, "x.js"), runtime(&["./a", "./b", "./c", "./d"]));
+        assert_eq!(
+            found(source, "x.js"),
+            runtime(&["./a", "./b", "./c", "./d"])
+        );
     }
 
     #[test]
