@@ -16,11 +16,71 @@ pub struct Block {
 /// `text` with each diagram drawn anew by `draw`, and the diagrams. Fails with the line of a
 /// marker that is wrong, or of the diagram `draw` fails for.
 pub fn redraw(
-    _text: &str,
-    _draw: impl FnMut(&Options) -> Result<String, String>,
+    text: &str,
+    mut draw: impl FnMut(&Options) -> Result<String, String>,
 ) -> Result<(String, Vec<Block>), String> {
-    Err(String::new())
+    let mut out = String::with_capacity(text.len());
+    let mut blocks = Vec::new();
+    // The fence of the code block the line is in, and the diagram: its line, options and text.
+    let mut fence: Option<&str> = None;
+    let mut open: Option<(usize, Options, String)> = None;
+    for (index, line) in text.split_inclusive('\n').enumerate() {
+        let number = index + 1;
+        let trimmed = line.trim();
+        if let Some(words) = trimmed
+            .strip_prefix("<!-- modmap:start")
+            .and_then(|rest| rest.strip_suffix("-->"))
+            .filter(|_| fence.is_none())
+        {
+            if let Some((start, ..)) = open {
+                return Err(format!(
+                    "line {number}: {START} inside the diagram of line {start}"
+                ));
+            }
+            let options = Options::from_words(words.split_whitespace())
+                .map_err(|error| format!("line {number}: {error}"))?;
+            out += line;
+            open = Some((number, options, String::new()));
+            continue;
+        }
+        if trimmed == END && fence.is_none() {
+            let Some((start, options, old)) = open.take() else {
+                return Err(format!("line {number}: {END} has no {START} before it"));
+            };
+            let diagram = draw(&options).map_err(|error| format!("line {start}: {error}"))?;
+            let new = format!("```mermaid\n{diagram}```\n");
+            blocks.push(Block {
+                line: start,
+                options,
+                current: new == old,
+            });
+            out += &new;
+            out += line;
+            continue;
+        }
+        match &mut open {
+            Some((.., old)) => *old += line,
+            None => {
+                let marker = trimmed
+                    .get(..3)
+                    .filter(|start| matches!(*start, "```" | "~~~"));
+                match (fence, marker) {
+                    (None, Some(marker)) => fence = Some(marker),
+                    (Some(open), Some(marker)) if open == marker => fence = None,
+                    _ => {}
+                }
+                out += line;
+            }
+        }
+    }
+    match open {
+        Some((start, ..)) => Err(format!("line {start}: {START} has no {END} after it")),
+        None => Ok((out, blocks)),
+    }
 }
+
+const START: &str = "<!-- modmap:start -->";
+const END: &str = "<!-- modmap:end -->";
 
 #[cfg(test)]
 mod tests {
@@ -49,7 +109,13 @@ mod tests {
         assert_eq!((blocks[0].line, blocks[0].current), (3, false));
         assert_eq!(blocks[1].options.depth, Some(1));
         assert_eq!(redraw(&drawn, draw).unwrap().0, drawn);
-        assert!(redraw(&drawn, draw).unwrap().1.iter().all(|block| block.current));
+        assert!(
+            redraw(&drawn, draw)
+                .unwrap()
+                .1
+                .iter()
+                .all(|block| block.current)
+        );
     }
 
     #[test]
