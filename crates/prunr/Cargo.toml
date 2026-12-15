@@ -1,6 +1,6 @@
 [package]
 name = "prunr"
-version = "0.10.0"
+version = "0.10.1"
 edition.workspace = true
 description = "Dead code detector for Node.js, with CommonJS as a first-class citizen"
 license.workspace = true

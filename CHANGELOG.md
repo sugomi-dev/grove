@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/sugomi-dev/sugomi-js/compare/v0.10.0...v0.10.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **prunr:** a script that runs the build output starts at its source ([#126](https://github.com/sugomi-dev/sugomi-js/issues/126)) ([eef411d](https://github.com/sugomi-dev/sugomi-js/commit/eef411d7cfb436da5c6d394bd33fe3d795b8d576))
+
 ## [0.10.0](https://github.com/sugomi-dev/prunr/compare/v0.9.0...v0.10.0) (2026-12-04)
 
 
